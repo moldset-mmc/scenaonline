@@ -100,7 +100,10 @@ class PlatformIsolationTests(AsyncHTTPTestCase):
         sitemap=self.get('/sitemap.xml')
         root=ElementTree.fromstring(sitemap.body)
         urls=[e.text for e in root.findall('{*}url/{*}loc')]
-        self.assertEqual(urls,['https://scena.life/','https://scena.life/ru/','https://scena.life/newcard'])
+        self.assertEqual(urls,[
+            'https://scena.life/', 'https://scena.life/ru/', 'https://scena.life/newcard',
+            'https://scena.life/podium', 'https://scena.life/ru/podium',
+        ])
         for url in urls:
             r=self.get(url.removeprefix('https://scena.life'))
             self.assertEqual(r.code,200)
@@ -116,6 +119,24 @@ class PlatformIsolationTests(AsyncHTTPTestCase):
             self.assertIn(b'<link rel="canonical" href="https://scena.life/newcard">',r.body)
         r=self.fetch('/newcard',headers={'Host':'preview.vercel.app','X-Forwarded-Host':'scena.life'},follow_redirects=False)
         self.assertIn('noindex',r.headers['X-Robots-Tag'])
+
+    def test_card_viewer_only_serves_the_platform_and_keeps_local_cards_private(self):
+        for url, language in [('/my-card/', 'ro'), ('/my-card/?lang=ru', 'ru')]:
+            with self.subTest(url=url):
+                reply = self.get(url)
+                self.assertEqual(reply.code, 200)
+                self.assertIn(f'<html lang="{language}">'.encode(), reply.body)
+                self.assertIn(b'name="scena-device-shell"', reply.body)
+                self.assertIn(b"worker-src 'self'", reply.body)
+                self.assertIn('noindex', reply.headers['X-Robots-Tag'])
+                self.assertEqual(self.get(url, method='HEAD').body, b'')
+        worker = self.get('/my-card/sw.js')
+        self.assertIn('javascript', worker.headers['Content-Type'])
+        self.assertIn(b'/my-card/', worker.body)
+        for path in ('/my-card/', '/my-card/sw.js'):
+            self.assertEqual(self.get(path, 'makeup.scena.life').body, b'unchanged salon handler')
+            self.assertEqual(self.get(path, 'mbstudio.scena.life').body, b'unchanged salon handler')
+        self.assertNotIn(b'/my-card/', self.get('/sitemap.xml').body)
 
     def test_head_has_same_status_and_no_body(self):
         for path in ('/','/ru/','/robots.txt','/sitemap.xml','/newcard'):

@@ -32,6 +32,8 @@ class PlatformReadMatcher(Matcher):
         query = dict(parse_qsl(request.query, keep_blank_values=True))
         if request.path == '/' and (query.get('page', 'scene') != 'scene' or query.get('admin') == '1'):
             return None
+        if request.path in ('/my-card/', '/my-card/sw.js'):
+            return {}
         if request.path in ('/', '/robots.txt', '/sitemap.xml', '/llms.txt') or re.fullmatch(r'/(ro|ru|en)(/newcard)?/?', request.path):
             return {}
         return None
@@ -47,8 +49,8 @@ def replace_once(text, old, new):
 def document(locale):
     path = '/ru/' if locale == 'ru' else '/'
     source = ROOT.read_bytes()
-    if hashlib.sha256(source).hexdigest() != 'ffde651f189c785475e68b207683130a9e16b1b58e80485fd73567cabbc400dc':
-        raise RuntimeError('Platform source differs from the reviewed QR v1 artifact')
+    if hashlib.sha256(source).hexdigest() != 'a989b7e828c5f6fc7ba2691d9ce14459e75721acdb8b2ee325364bb4ced25280':
+        raise RuntimeError('Platform source differs from the reviewed card export artifact')
     markup = source.decode('utf-8')
     markup = replace_once(markup, '<html lang="ro">', f'<html lang="{locale}">')
     markup = replace_once(markup, 'content="noindex,follow"', f'content="{INDEX}"')
@@ -99,6 +101,20 @@ class PlatformDocument(RequestHandler):
         self.set_header('Cache-Control', 'public, max-age=0, must-revalidate')
         self.set_header('X-Robots-Tag', NOINDEX)
         query = dict(parse_qsl(self.request.query, keep_blank_values=True))
+        if path == '/my-card/sw.js':
+            self.set_header('Content-Type', 'application/javascript; charset=utf-8')
+            self.finish((ROOT.parent / 'device-card-sw.js').read_bytes())
+            return
+        if path == '/my-card/':
+            locale = 'ru' if query.get('lang') == 'ru' else 'ro'
+            private = document(locale).decode('utf-8')
+            private = private.replace('content="' + INDEX + '"', 'content="noindex,nofollow"', 1)
+            private = private.replace('connect-src \'self\';', "connect-src 'self'; worker-src 'self';", 1)
+            private = private.replace('</head>', '<meta name="scena-device-shell" content="1"></head>', 1)
+            self.set_header('Content-Type', 'text/html; charset=utf-8')
+            self.set_header('X-Robots-Tag', 'noindex, nofollow')
+            self.finish(private.encode('utf-8'))
+            return
         if path in ('/ro', '/ro/') or path == '/ru':
             target = '/ru/' if path == '/ru' else '/'
             self.redirect(target + ('?' + self.request.query if self.request.query else ''), status=308)
