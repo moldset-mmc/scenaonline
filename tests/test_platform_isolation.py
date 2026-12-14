@@ -82,7 +82,7 @@ class PlatformIsolationTests(AsyncHTTPTestCase):
         self.assertEqual(legacy.headers['Location'],'https://mbstudio.scena.life/ru/makiyazh/')
         old=self.get('/','scenaonline.vercel.app')
         self.assertEqual(old.code,308)
-        self.assertEqual(old.headers['Location'],'https://mbstudio.scena.life/')
+        self.assertEqual(old.headers['Location'],'https://scena.life/')
 
     def test_private_and_post_routes_retain_their_handlers(self):
         for path in ('/','/scena-telegram','/api/intake/start'):
