@@ -50,18 +50,22 @@ class TenantDocument(RequestHandler):
         return None
 
     def get(self, path=None):
-        if not HOST_SAFE.fullmatch(self.tenant):
-            raise self._not_found()
-        target = self._resolve(path)
-        if target is None:
-            raise self._not_found()
-
         self.set_header('X-Content-Type-Options', 'nosniff')
         # Demo tenants stay out of search results until the owner publishes them.
         self.set_header('X-Robots-Tag', 'noindex, nofollow')
         self.set_header('Referrer-Policy', 'strict-origin-when-cross-origin')
         self.set_header('Content-Security-Policy', CSP)
         self.set_header('Cache-Control', 'public, max-age=0, must-revalidate')
+
+        if not HOST_SAFE.fullmatch(self.tenant):
+            return self._not_found()
+        # The Russian card uses document-relative links to the portrait and scene.
+        if self.tenant == 'sofileroux' and self.request.path in ('/ru', '/ru/'):
+            query = '?' + self.request.query if self.request.query else ''
+            return self.redirect('/' + query, status=308)
+        target = self._resolve(path)
+        if target is None:
+            return self._not_found()
 
         content_type, _ = mimetypes.guess_type(str(target))
         self.set_header('Content-Type', content_type or 'application/octet-stream')
@@ -73,7 +77,7 @@ class TenantDocument(RequestHandler):
     def _not_found(self):
         self.set_status(404)
         self.set_header('Content-Type', 'text/plain; charset=utf-8')
-        return None
+        self.finish('Not found')
 
     def _resolve(self, path):
         base = (ROOT / self.tenant).resolve()

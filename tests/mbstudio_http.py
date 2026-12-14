@@ -59,6 +59,17 @@ async def main():
                 old='/?'+urlencode({'page':item['page'],'lang':item['locale'],**item['params']})
                 for host in ('mbstudio.scena.life','scena.life','scenaonline.vercel.app'):
                     redirect=await request(old,host=host)
+                    # The studio's localized home is canonical only on its own host.
+                    if item['page']=='scene' and host!='mbstudio.scena.life':
+                        lang=item['locale']
+                        home='/ru/' if lang=='ru' else '/'
+                        if host=='scenaonline.vercel.app':
+                            assert redirect.code==308 and redirect.headers['Location']=='https://scena.life'+home
+                        elif lang in ('ru','ro'):
+                            assert redirect.code==308 and redirect.headers['Location']==home+'?page=scene'
+                        else:
+                            assert redirect.code==200 and 'Location' not in redirect.headers
+                        continue
                     assert redirect.code==308,(host,old,redirect.code)
                     assert redirect.headers['Location']==(ORIGIN if host!='mbstudio.scena.life' else '')+path,(host,path,redirect.headers)
             for lang in ('ru','ro','en'):

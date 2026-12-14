@@ -1,4 +1,4 @@
-"""Runtime redirect for the legacy public host, including container deployments.
+"""Public host routing for the platform and the legacy salon.
 
 Only public GET/HEAD routes move. POST actions, Telegram webhooks, health checks
 and private media/download endpoints retain their existing handlers.
@@ -8,24 +8,104 @@ from __future__ import annotations
 import asyncio
 import os
 import re
-from urllib.parse import parse_qsl
+from urllib.parse import parse_qsl, urlencode
 from tornado.routing import Matcher, Rule
 from tornado.web import RequestHandler
+
+from scena_urls import LANGUAGES, SLUGS, public_path, query_from_path
+from .platform import ORIGIN as PLATFORM_ORIGIN, PlatformDocument, platform_rules
 
 LEGACY_HOST = "scenaonline.vercel.app"
 PUBLIC_ORIGIN = "https://mbstudio.scena.life"
 PUBLIC_DOCUMENTS = frozenset(("/", "/robots.txt", "/sitemap.xml", "/llms.txt"))
 
+# Only real equivalents on the platform. A salon URL is never a homepage alias.
+PLATFORM_TARGETS = {
+    "/": "/", "/ro": "/", "/ro/": "/", "/ru": "/ru/", "/ru/": "/ru/",
+    "/newcard": "/newcard", "/newcard/": "/newcard",
+    "/podium": "/podium", "/podium/": "/podium",
+    "/ru/podium": "/ru/podium", "/ru/podium/": "/ru/podium",
+}
+SALON_PARAM = {"portfolio": "view", "posts": "destination", "booking": "service",
+               "course": "service", "post": "post"}
+
 
 class PublicReadMatcher(Matcher):
+    def __init__(self, extra_paths=()):
+        self.extra_paths = extra_paths
+
     def match(self, request):
         if request.method in ("GET", "HEAD") and (
-            request.path in PUBLIC_DOCUMENTS or request.path.startswith("/scena-assets/")
+            request.path in PUBLIC_DOCUMENTS or request.path in self.extra_paths
+            or request.path.startswith("/scena-assets/")
             or request.path == '/card' or request.path.startswith('/card/')
             or re.match(r'^/(ru|ro|en)(/|$)', request.path)
         ):
             return {}
         return None
+
+
+class LegacyAlias(PlatformDocument):
+    """The old Vercel address has links to two different public sites."""
+
+    def get(self):
+        path = self.request.path
+        if path == "/robots.txt":
+            return super().get()
+        if path in ("/sitemap.xml", "/llms.txt"):
+            return self.move(PLATFORM_ORIGIN, path)
+
+        pairs = parse_qsl(self.request.query, keep_blank_values=True)
+        # Do not relay arbitrary parameters or ambiguous destinations to another host.
+        params = dict(pairs)
+        keys = [key for key, _ in pairs]
+        if "admin" in params or keys.count("page") > 1 or keys.count("lang") > 1:
+            return self.not_found()
+        tracking = [(k, v) for k, v in pairs
+                    if k.startswith("utm_") or k in ("gclid", "fbclid", "yclid")]
+        page = params.get("page", "scene")
+        lang = params.get("lang", "ro")
+        if path in PLATFORM_TARGETS and page == "scene":
+            target = PLATFORM_TARGETS[path]
+            if path == "/" and lang == "ru":
+                target = "/ru/"
+            return self.move(PLATFORM_ORIGIN, target, tracking)
+
+        if path.startswith(("/scena-assets/", "/card/")) or path == "/card":
+            version = [(k, v) for k, v in pairs if k in ("v", "version")]
+            return self.move(PUBLIC_ORIGIN, "/card/" if path == "/card" else path,
+                             tracking + version)
+
+        # Public salon links may use the original query form or a localized path.
+        if path in ("/", "/ru", "/ru/", "/ro", "/ro/", "/en", "/en/"):
+            lang = path.strip("/") or lang
+            if lang not in LANGUAGES or page not in SLUGS:
+                return self.not_found()
+            data = {"page": page, "lang": lang}
+        else:
+            data = query_from_path(path)
+            if not data:
+                return self.not_found()
+        key = SALON_PARAM.get(data["page"])
+        if key in params and key not in data:
+            data[key] = params[key]
+        target = public_path(data)
+        if target.startswith("/?"):
+            return self.not_found()
+        return self.move(PUBLIC_ORIGIN, target, tracking)
+
+    def move(self, origin, target, pairs=()):
+        if pairs:
+            target += ("&" if "?" in target else "?") + urlencode(pairs)
+        self.set_header("Cache-Control", "public, max-age=300")
+        self.redirect(origin + target, status=308)
+
+    def not_found(self):
+        self.set_status(404)
+        self.set_header("Cache-Control", "no-store")
+        self.set_header("X-Robots-Tag", "noindex, follow")
+        self.set_header("Content-Type", "text/plain; charset=utf-8")
+        self.finish("Not found")
 
 
 class LegacyPublicRedirect(RequestHandler):
@@ -35,7 +115,6 @@ class LegacyPublicRedirect(RequestHandler):
         self.set_header("Cache-Control", "public, max-age=300")
         target = self.request.uri
         if self.request.path == '/' and self.request.query:
-            from scena_urls import public_path
             target = public_path(dict(parse_qsl(self.request.query, keep_blank_values=True)))
         self.redirect(PUBLIC_ORIGIN + target, status=308)
 
@@ -44,7 +123,6 @@ class LegacyPublicRedirect(RequestHandler):
 
 
 def with_legacy_redirects(application):
-    from .platform import platform_rules
     from .tenants import TenantDocument, tenant_hosts
     # Exact platform routes must precede the legacy salon redirects.
     # MB Studio retains its own origin, database, SEO and application handlers.
@@ -55,7 +133,10 @@ def with_legacy_redirects(application):
             (r'/', TenantDocument, {'tenant': tenant}),
             (r'/(.*)', TenantDocument, {'tenant': tenant}),
         ])
-    application.add_handlers('(?:' + re.escape(LEGACY_HOST) + '|' + re.escape('scena.life') + ')', [Rule(PublicReadMatcher(), LegacyPublicRedirect)])
+    application.add_handlers(re.escape(LEGACY_HOST), [
+        Rule(PublicReadMatcher(PLATFORM_TARGETS), LegacyAlias),
+    ])
+    application.add_handlers(re.escape('scena.life'), [Rule(PublicReadMatcher(), LegacyPublicRedirect)])
     return application
 
 
