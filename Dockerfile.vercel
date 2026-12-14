@@ -6,4 +6,4 @@ COPY requirements-web.txt ./
 RUN python -m pip install --no-cache-dir -r requirements-web.txt
 COPY . ./
 RUN python deploy/build_web_assets.py
-CMD ["python", "deploy/start_web.py"]
+CMD ["python", "-m", "deploy.preview_legacy"]
