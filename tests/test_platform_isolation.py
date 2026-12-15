@@ -47,17 +47,37 @@ class PlatformIsolationTests(AsyncHTTPTestCase):
             for lang,url in [('ro','/'),('ru','/ru/'),('x-default','/')]:
                 self.assertIn(f'hreflang="{lang}" href="https://scena.life{url}"'.encode(),body)
 
-    def test_loading_keeps_the_localized_fallback_outside_the_react_root(self):
-        for path, heading in (('/', 'Mereu pe scenă'), ('/ru/', 'Всегда на сцене')):
+    def test_localized_styled_home_before_react(self):
+        for path, heading in (('/', 'Mereu pe scenă.'), ('/ru/', 'Всегда на сцене.')):
             with self.subTest(path=path):
-                initial_html = self.get(path).body.split(b'<body>', 1)[1].split(b'<script>', 1)[0]
-                self.assertIn(b'<div id="root"></div><noscript>', initial_html)
-                before_fallback, _, fallback = initial_html.partition(b'<noscript>')
-                self.assertNotIn(b'<main>', before_fallback)
-                self.assertIn(f'<h1>{heading}</h1>'.encode(), fallback)
-                self.assertIn(b'href="/" lang="ro"', fallback)
-                self.assertIn(b'href="/ru/" lang="ru"', fallback)
-                self.assertNotIn(b'href="#example"', fallback)
+                body = self.get(path).body.decode()
+                initial = body.split('<body>', 1)[1].split('<script>', 1)[0]
+                self.assertEqual(initial.count('<h1>'), 1)
+                self.assertIn(f'<h1>{heading}</h1>', re.sub(r'</?em>', '', initial.split('<noscript>')[0]))
+                self.assertIn('<div id="root"><div class="scena-static">', initial)
+                self.assertIn('<noscript><small>', initial)
+                self.assertIn('href="/" lang="ro"', initial)
+                self.assertIn('href="/ru/" lang="ru"', initial)
+                self.assertIn('<style id="scena-polish">', body)
+                self.assertNotIn('href="#example"', initial)
+                photo = re.search(r'src="(data:image/webp;base64,[^"]+)"', initial).group(1)
+                self.assertEqual(initial.count(photo), 1)
+                self.assertNotIn(f'photo:"{photo}",photoY:35,theme:u', body)
+                self.assertIn('photo:scenePhoto,photoY:35,theme:u', body)
+                self.assertIn('onShowSide:showSide', body)
+                self.assertIn('scena.home.switch.v1', body)
+                self.assertNotIn('parentLang(', body)
+                self.assertNotIn('offline-notice', body)
+
+    def test_polish_is_limited_to_the_public_language_roots(self):
+        for path in ('/my-card/', '/my-card/?lang=ru', '/newcard', '/podium', '/ru/podium'):
+            with self.subTest(path=path):
+                response = self.get(path)
+                self.assertEqual(response.code, 200)
+                self.assertNotIn(b'scena-polish', response.body)
+                self.assertNotIn(b'scena.home.switch.v1', response.body)
+                if path.startswith('/my-card/'):
+                    self.assertIn(b'<div id="root"></div><noscript>', response.body)
 
     def test_normalization_preserves_tracking_and_stays_on_platform(self):
         for path,target in [('/ro/','/'),('/ro','/'),('/ru','/ru/'),('/?lang=ru&utm_source=test','/ru/?utm_source=test'),('/?lang=ro','/')]:

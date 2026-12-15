@@ -1,7 +1,7 @@
 """SCENA platform public documents, isolated from MB Studio settings and data.
 
-The reviewed QR page is retained as a source artifact. Only deployment metadata,
-URL language selection and the offline preview wrapper change at response time.
+The reviewed QR export stays intact. Only the public language roots receive
+the home presentation. The private device viewer keeps its original shell.
 """
 from functools import lru_cache
 import hashlib
@@ -45,8 +45,8 @@ def replace_once(text, old, new):
     return text.replace(old, new, 1)
 
 
-@lru_cache(maxsize=2)
-def document(locale):
+@lru_cache(maxsize=4)
+def document(locale, *, home=False):
     path = '/ru/' if locale == 'ru' else '/'
     source = ROOT.read_bytes()
     if hashlib.sha256(source).hexdigest() != 'a989b7e828c5f6fc7ba2691d9ce14459e75721acdb8b2ee325364bb4ced25280':
@@ -77,7 +77,11 @@ def document(locale):
         'function eC(){return document.documentElement.lang==="ru"?"ru":"ro"}')
     markup = replace_once(markup, 'value:{locale:a,setLocale:t,t:(l,u)=>ot(a,l,u)}',
         'value:{locale:a,setLocale:l=>window.location.assign(l==="ru"?"/ru/":"/"),t:(l,u)=>ot(a,l,u)}')
-    # Keep the React mount empty so a slow script cannot expose a text-only page.
+    if home:
+        from .home_polish import render_home
+        return render_home(markup, locale, DESCRIPTIONS[locale], replace_once).encode("utf-8")
+
+    # Keep the device viewer separate from public homepage content.
     heading = 'Всегда на сцене' if locale == 'ru' else 'Mereu pe scenă'
     instruction = ('Включите JavaScript, чтобы создать свою image card.' if locale == 'ru'
                    else 'Activează JavaScript pentru a crea image card personală.')
@@ -145,7 +149,7 @@ class PlatformDocument(RequestHandler):
             return
         self.set_header('Content-Type', 'text/html; charset=utf-8')
         self.set_header('X-Robots-Tag', INDEX)
-        self.finish(document(PAGES[path]))
+        self.finish(document(PAGES[path], home=True))
 
     def head(self):
         self.get()
