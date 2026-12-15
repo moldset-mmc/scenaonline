@@ -22,6 +22,11 @@ from tornado.web import HTTPError, RequestHandler
 
 MAX_PHOTO = 4 * 1024 * 1024
 TTL = 30 * 86400
+TELEGRAM_TIMEOUT = 12
+ERROR_CODES = {
+    400: 'invalid_form', 403: 'forbidden', 404: 'not_found', 409: 'conflict',
+    410: 'expired', 413: 'photo_too_large', 429: 'rate_limited', 503: 'unavailable',
+}
 MIMES = {'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': 'WEBP'}
 READINESS = ['Уже есть', 'Создадим вместе', 'Пока не знаю']
 ENUMS = {
@@ -50,8 +55,15 @@ SCHEMA = [
 ]
 
 
-def fail(status, message):
-    raise HTTPError(status, reason=message)
+class IntakeError(HTTPError):
+    """Only these messages and codes are intended for the applicant."""
+    def __init__(self, status, message, code=None):
+        super().__init__(status, reason=message)
+        self.code = code or ERROR_CODES.get(status, 'service_error')
+
+
+def fail(status, message, code=None):
+    raise IntakeError(status, message, code)
 
 
 def canonical(value):
@@ -72,11 +84,12 @@ def validate(payload):
         fail(400, 'Проверьте поля анкеты.')
     a = dict(answers)
     for key, limit in LENGTHS.items():
+        code = 'invalid_contact' if key == 'contact' else 'invalid_form'
         if not isinstance(a[key], str) or len(a[key].strip()) > limit:
-            fail(400, 'Слишком длинное или некорректное поле.')
+            fail(400, 'Слишком длинное или некорректное поле.', code)
         a[key] = a[key].strip()
         if any(ord(c) < 32 and c not in '\n\r\t' for c in a[key]):
-            fail(400, 'Некорректные символы в анкете.')
+            fail(400, 'Некорректные символы в анкете.', code)
     for key, options in ENUMS.items():
         if a[key] not in options:
             fail(400, 'Выберите вариант в анкете.')
@@ -91,18 +104,19 @@ def validate(payload):
     if a['accountEmail'] and not re.fullmatch(EMAIL, a['accountEmail']):
         fail(400, 'Проверьте email.')
     contact = a['contact']
-    if not (re.fullmatch(r'@[a-zA-Z0-9_]{5,32}', contact) or re.fullmatch(EMAIL, contact)
-            or (re.fullmatch(r'[+\d ()-]{7,30}', contact) and len(re.sub(r'\D', '', contact)) >= 7)):
-        fail(400, 'Проверьте контакт для связи.')
+    phone = (len(contact) <= 30 and re.fullmatch(r'\+?[0-9 ()-]+', contact)
+             and 7 <= sum(c.isdigit() for c in contact) <= 15)
+    if not (re.fullmatch(r'@[a-zA-Z0-9_]{5,32}', contact) or re.fullmatch(EMAIL, contact) or phone):
+        fail(400, 'Проверьте контакт для связи.', 'invalid_contact')
     photos = payload['photos']
     if not isinstance(photos, list) or len(photos) > 6:
-        fail(400, 'Можно добавить до 6 фотографий.')
+        fail(400, 'Можно добавить до 6 фотографий.', 'invalid_photo')
     for p in photos:
         if (not isinstance(p, dict) or set(p) != {'sha256', 'bytes', 'type'}
                 or not isinstance(p['sha256'], str) or not re.fullmatch('[a-f0-9]{64}', p['sha256'])
                 or type(p['bytes']) is not int or not 0 < p['bytes'] <= MAX_PHOTO
                 or not isinstance(p['type'], str) or p['type'] not in MIMES):
-            fail(400, 'Подойдут JPG, PNG или WebP до 4 МБ.')
+            fail(400, 'Подойдут JPG, PNG или WebP до 4 МБ.', 'invalid_photo')
     return identifier, a, photos
 
 
@@ -197,7 +211,7 @@ class Store:
             fail(409, 'Фотографии этой анкеты уже нельзя изменить.')
         expected = manifest[position]
         if len(content) != expected['bytes'] or mime != expected['type'] or hashlib.sha256(content).hexdigest() != expected['sha256']:
-            fail(400, 'Фотография изменилась. Выберите её заново.')
+            fail(400, 'Фотография изменилась. Выберите её заново.', 'invalid_photo')
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter('error', Image.DecompressionBombWarning)
@@ -206,7 +220,7 @@ class Store:
                         raise ValueError('Unsupported image')
                     photo.verify()
         except (OSError, ValueError, SyntaxError, Image.DecompressionBombError, Image.DecompressionBombWarning):
-            fail(400, 'Не удалось прочитать фотографию. Сохраните её как обычный JPG, PNG или WebP.')
+            fail(400, 'Не удалось прочитать фотографию. Сохраните её как обычный JPG, PNG или WebP.', 'invalid_photo')
         exists = self.run(lambda db: db.execute('SELECT 1 FROM intake_photos WHERE intake_id=? AND position=?', (identifier, position)).fetchone())
         if not exists:
             location = self.write_blob(f'intake/{identifier}/{position}-{expected["sha256"]}', content, mime)
@@ -258,7 +272,7 @@ def telegram_text(row, store):
     v = lambda key: a[key] or '—'
     gallery = f"{store.config.origin}/newcard/photos/{row['id']}#{store.token('gallery', row)}"
     text = '\n'.join([
-        'НОВАЯ АНКЕТА · SCENA.LIVE', f"№ {row['id']}", '', f"{a['name']} · {a['specialty']}",
+        'НОВАЯ АНКЕТА · SCENA.LIFE', f"№ {row['id']}", '', f"{a['name']} · {a['specialty']}",
         f"Бренд: {v('brand')}", f"Город: {v('city')}", f"Контакт: {a['contact']}", '',
         f"Нужно: {', '.join(a['features'])}", f"Языки: {', '.join(a['languages'])}", f"Запись: {a['booking']}",
         f"Услуги и цены:\n{v('services')}", '', f"Стиль: {a['style']}", f"Примеры: {v('inspiration')}",
@@ -284,8 +298,29 @@ class Telegram:
         response = await AsyncHTTPClient().fetch(HTTPRequest(
             f'https://api.telegram.org/bot{self.config.bot}/{method}', method='POST',
             headers={'Content-Type': 'application/json'}, body=canonical(payload),
-            connect_timeout=5, request_timeout=12, follow_redirects=False), raise_error=False)
-        return json.loads(response.body)
+            connect_timeout=5, request_timeout=TELEGRAM_TIMEOUT, follow_redirects=False), raise_error=False)
+        data = json.loads(response.body)
+        if response.code != 200 and not (isinstance(data, dict) and data.get('ok') is False):
+            return None
+        return data
+
+    @staticmethod
+    def _result(response):
+        if isinstance(response, dict) and response.get('ok') is True and isinstance(response.get('result'), dict):
+            return response['result']
+        return {}
+
+    def _private_chat(self, chat):
+        return (isinstance(chat, dict) and chat.get('type') == 'private'
+                and type(chat.get('id')) is int and chat['id'] > 0 and str(chat['id']) == self.config.chat)
+
+    async def _check_destination(self):
+        me = self._result(await self.call('getMe', {}))
+        username = me.get('username')
+        if not isinstance(username, str) or not username or username.lower() != self.config.bot_username:
+            return False
+        chat = self._result(await self.call('getChat', {'chat_id': self.config.chat}))
+        return self._private_chat(chat)
 
     async def ready(self):
         if not self.config.configured():
@@ -293,11 +328,8 @@ class Telegram:
         if time.monotonic() < self.checked_until:
             return self.valid
         try:
-            me = await self.call('getMe', {})
-            chat = await self.call('getChat', {'chat_id': self.config.chat})
-            self.valid = bool(me.get('ok') and me.get('result', {}).get('username', '').lower() == self.config.bot_username
-                              and chat.get('ok') and chat.get('result', {}).get('type') == 'private'
-                              and str(chat.get('result', {}).get('id')) == self.config.chat)
+            # Bound the two sequential checks by one request deadline.
+            self.valid = await asyncio.wait_for(self._check_destination(), TELEGRAM_TIMEOUT)
         except Exception:
             self.valid = False
         self.checked_until = time.monotonic() + 60
@@ -309,10 +341,13 @@ class Telegram:
                 'protect_content': True, 'link_preview_options': {'is_disabled': True}})
         except Exception:
             return 'uncertain', None
-        message = result.get('result', {})
-        if result.get('ok') is True and type(message.get('message_id')) is int and str(message.get('chat', {}).get('id')) == self.config.chat:
-            return 'sent', message['message_id']
-        return ('failed' if result.get('ok') is False else 'uncertain'), None
+        if isinstance(result, dict) and result.get('ok') is False:
+            return 'failed', None
+        message = self._result(result)
+        message_id = message.get('message_id')
+        if type(message_id) is int and message_id > 0 and self._private_chat(message.get('chat')):
+            return 'sent', message_id
+        return 'uncertain', None
 
 
 @lru_cache(maxsize=1)
@@ -334,8 +369,11 @@ class IntakeHandler(RequestHandler):
     def write_error(self, status_code, **kwargs):
         # Never include exception strings from providers (which may contain credentials).
         error = kwargs.get('exc_info', (None, None, None))[1]
-        message = error.reason if isinstance(error, HTTPError) and error.reason else 'Сервис временно недоступен. Ответы остались в форме.'
-        self.finish({'error': message})
+        if isinstance(error, IntakeError):
+            self.finish({'error': error.reason, 'code': error.code})
+        else:
+            self.finish({'error': 'Сервис временно недоступен. Ответы остались в форме.',
+                         'code': ERROR_CODES.get(status_code, 'service_error')})
 
     def log_exception(self, typ, value, tb):
         if not isinstance(value, HTTPError):
@@ -345,7 +383,7 @@ class IntakeHandler(RequestHandler):
 
     def origin(self):
         if self.request.headers.get('Origin') != self.store.config.origin:
-            fail(403, 'Отправьте анкету со страницы SCENA.LIVE.')
+            fail(403, 'Отправьте анкету со страницы SCENA.LIFE.')
 
     def token(self):
         auth = self.request.headers.get('Authorization', '')

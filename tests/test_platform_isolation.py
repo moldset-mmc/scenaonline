@@ -1,3 +1,4 @@
+from hashlib import sha256
 import re
 import unittest
 from xml.etree import ElementTree
@@ -7,6 +8,11 @@ from tornado.web import Application, RequestHandler
 
 from scena_web.domain_redirect import with_legacy_redirects
 from scena_web.newcard import newcard_routes
+from scena_web.platform import ROOT
+
+
+STUDIO_SHA256 = 'f40156e564208ea25ca962999ed32301a52f8b13b76af96774244da2b54963ce'
+STUDIO_IMAGE = f'/mb-studio-{STUDIO_SHA256[:20]}.webp'
 
 
 class Salon(RequestHandler):
@@ -60,10 +66,9 @@ class PlatformIsolationTests(AsyncHTTPTestCase):
                 self.assertIn('href="/ru/" lang="ru"', initial)
                 self.assertIn('<style id="scena-polish">', body)
                 self.assertNotIn('href="#example"', initial)
-                photo = re.search(r'src="(data:image/webp;base64,[^"]+)"', initial).group(1)
-                self.assertEqual(initial.count(photo), 1)
-                self.assertNotIn(f'photo:"{photo}",photoY:35,theme:u', body)
-                self.assertIn('photo:scenePhoto,photoY:35,theme:u', body)
+                self.assertIn('<figcaption>MB Studio</figcaption>', initial)
+                self.assertIn('name:"MB Studio",tagline:tx("Milana Borzova","Милана Борзова"),'
+                              'photo:scenePhoto,photoY:35,theme:u},demonstration:!0', body)
                 self.assertIn('onShowSide:showSide', body)
                 self.assertIn('scena.home.switch.v1', body)
                 self.assertNotIn('parentLang(', body)
@@ -76,8 +81,82 @@ class PlatformIsolationTests(AsyncHTTPTestCase):
                 self.assertEqual(response.code, 200)
                 self.assertNotIn(b'scena-polish', response.body)
                 self.assertNotIn(b'scena.home.switch.v1', response.body)
+                self.assertNotIn(b'studioCardUrl', response.body)
+                self.assertNotIn(STUDIO_IMAGE.encode(), response.body)
+                self.assertNotIn(STUDIO_IMAGE, response.headers.get('Content-Security-Policy', ''))
                 if path.startswith('/my-card/'):
                     self.assertIn(b'<div id="root"></div><noscript>', response.body)
+
+    def test_studio_examples_link_to_localized_card_and_case_to_site(self):
+        for path in ('/', '/ru/'):
+            with self.subTest(path=path):
+                page = self.get(path).body.decode()
+                self.assertNotIn('makeup.scena.life', page)
+                self.assertIn('return locale==="ru"?"https://mbstudio.scena.life/card/?lang=ru":'
+                              '"https://mbstudio.scena.life/card/?lang=ro"', page)
+                self.assertIn('return locale==="ru"?"Открыть визитку MB Studio":'
+                              '"Vezi cartea de vizită MB Studio"', page)
+                for name, destination in (
+                    ('studio-card-link', 'studioCardUrl(tx("ro","ru"))'),
+                    ('example-title', 'studioCardUrl(locale)'),
+                    ('journey-text-button', 'studioCardUrl(l)'),
+                    ('stage-case scene-case-link', 'tx("https://mbstudio.scena.life/ro/", "https://mbstudio.scena.life/ru/")'),
+                ):
+                    # The same class is also used for unrelated editor actions.
+                    props = re.findall(r'"a",\s*\{className:\s*"' + name + r'",([^}]+)', page)
+                    links = [link for link in props if re.search(r'href:\s*' + re.escape(destination) + r'(?:,|$)', link)]
+                    self.assertEqual(len(links), 1, name)
+                    self.assertRegex(links[0], r'target:\s*"_blank"')
+                    self.assertRegex(links[0], r'rel:\s*"noopener noreferrer"')
+
+    def test_studio_image_has_exact_content_and_is_exclusive_to_platform(self):
+        image = self.get(STUDIO_IMAGE)
+        self.assertEqual(image.code, 200)
+        self.assertEqual(image.headers['Content-Type'], 'image/webp')
+        self.assertEqual(image.headers['Cache-Control'], 'public, max-age=31536000, immutable')
+        self.assertEqual(sha256(image.body).hexdigest(), STUDIO_SHA256)
+        head = self.get(STUDIO_IMAGE, method='HEAD')
+        self.assertEqual(head.code, 200)
+        self.assertEqual(head.body, b'')
+        self.assertEqual(int(head.headers['Content-Length']), len(image.body))
+        for host in ('mbstudio.scena.life', 'makeup.scena.life', 'preview.vercel.app'):
+            with self.subTest(host=host):
+                result = self.fetch(STUDIO_IMAGE, headers={'Host': host, 'X-Forwarded-Host': 'scena.life'},
+                                    follow_redirects=False)
+                self.assertEqual(result.body, b'unchanged salon handler')
+        self.assertEqual(self.get(STUDIO_IMAGE, 'sofileroux.scena.life').code, 404)
+        for other in ('/mb-card.webp', '/mb-studio.webp', STUDIO_IMAGE + '/'):
+            self.assertEqual(self.get(other).body, b'unchanged salon handler')
+
+    def test_only_home_csp_allows_the_single_studio_image_url(self):
+        # The second policy belongs to the standalone HTML card export.
+        policy = re.compile(r'<meta http-equiv="Content-Security-Policy" content="([^"]+)">')
+        original, export = policy.findall(ROOT.read_text(encoding='utf-8'))
+        base = original.replace("connect-src 'none';", "connect-src 'self';")
+        home = base.replace('img-src data: blob:;', f'img-src data: blob: https://scena.life{STUDIO_IMAGE};')
+        viewer = base.replace("connect-src 'self';", "connect-src 'self'; worker-src 'self';")
+        for path, expected in (('/', home), ('/ru/', home), ('/my-card/', viewer), ('/my-card/?lang=ru', viewer)):
+            with self.subTest(path=path):
+                self.assertEqual(policy.findall(self.get(path).body.decode()), [expected, export])
+
+    def test_editor_is_limited_to_language_roots_and_uses_the_real_intake(self):
+        for path in ('/', '/ru/'):
+            with self.subTest(path=path):
+                page = self.get(path).body.decode()
+                self.assertEqual(page.count('<style id="scena-editor">'), 1)
+                self.assertIn('id:"anketa"', page)
+                self.assertIn('changeSceneLocale(l,a,t)', page)
+                self.assertIn('connect-src \'self\'', page)
+                self.assertNotIn('window.__SCENA_PREVIEW__=true', page)
+                self.assertEqual(page.count('fetch("/api/intake/status"'), 1)
+                self.assertIn('features:t==="booking"?["Визитка и QR","Запись на услуги"]', page)
+                self.assertIn('intakeMessage(f,l,u)', page)
+                self.assertIn('Number.isSafeInteger(Se.messageId)', page)
+        for path in ('/my-card/', '/my-card/?lang=ru', '/newcard', '/podium', '/ru/podium'):
+            with self.subTest(path=path):
+                body = self.get(path).body
+                self.assertNotIn(b'id="scena-editor"', body)
+                self.assertNotIn(b'changeSceneLocale', body)
 
     def test_normalization_preserves_tracking_and_stays_on_platform(self):
         for path,target in [('/ro/','/'),('/ro','/'),('/ru','/ru/'),('/?lang=ru&utm_source=test','/ru/?utm_source=test'),('/?lang=ro','/')]:

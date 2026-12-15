@@ -1,5 +1,7 @@
 """Presentation for / and /ru/ only, applied to the hash-checked platform export."""
+from base64 import b64encode
 import html
+from pathlib import Path
 import re
 
 # Keep the existing full navigation to each locale for metadata, analytics and
@@ -36,7 +38,7 @@ function rememberDemo(event, theme, back, paused) {
 def _initial_view(locale, description, portrait):
     ru = locale == "ru"
     heading = "Всегда <em>на сцене.</em>" if ru else "Mereu <em>pe scenă.</em>"
-    name = "Ваше имя" if ru else "Numele tău"
+    name = "MB Studio"
     switch = "Язык" if ru else "Limba"
     instruction = ("Включите JavaScript, чтобы создать свою image card." if ru else
                    "Activează JavaScript pentru a crea image card personală.")
@@ -50,19 +52,29 @@ def _initial_view(locale, description, portrait):
         f'<nav aria-label="{switch}">{"".join(links)}</nav></header>'
         f'<main><section><h1>{heading}</h1><p>{html.escape(description)}</p>'
         f'<noscript><small>{instruction}</small></noscript></section>'
-        f'<figure><img width="800" height="1120" alt="" src="{portrait}">'
+        f'<figure><img width="800" height="1000" alt="" src="{portrait}">'
         f'<figcaption>{name}</figcaption></figure></main></div></div>'
     )
 
 
-def render_home(markup, locale, description, replace_once):
+def render_home(markup, locale, description, replace_once, studio_image):
     """React replaces the styled initial content. Reuse the hero image in the demo."""
     photo = re.search(r'className:"showcase-figure".{1,800}?photo:"(data:image/webp;base64,[a-zA-Z0-9+/=]+)"', markup)
     if not photo:
         raise ValueError("Missing approved homepage portrait")
-    portrait = photo.group(1)
-    markup = replace_once(markup, f'photo:"{portrait}",photoY:35,theme:u',
-                          'photo:scenePhoto,photoY:35,theme:u')
+    # Read the authentic card once. The editor uses this image as a sample only.
+    portrait = "data:image/webp;base64," + b64encode(
+        Path(__file__).with_name("mb-card.webp").read_bytes()).decode("ascii")
+    start = markup.rindex('draft:{...Xl,name:', 0, photo.start(1))
+    end = markup.index('},demonstration:!0', photo.end(1))
+    markup = replace_once(markup, markup[start:end], (
+        'draft:{...Xl,name:"MB Studio",tagline:tx("Milana Borzova","Милана Борзова"),'
+        'photo:scenePhoto,photoY:35,theme:u'
+    ))
+    # The larger, second photo loads lazily from SCENA and stays out of every draft.
+    start = markup.index('h("a", {className: "stage-case scene-case-link"')
+    end = markup.index(', arrow))))', start) + len(', arrow)))')
+    markup = replace_once(markup, markup[start:end], _STUDIO_CASE.replace('__IMAGE__', studio_image))
     markup = markup.replace('</head>', '<style id="scena-polish">' + _CSS + '</style></head>', 1)
     markup = replace_once(
         markup,
@@ -96,16 +108,49 @@ def render_home(markup, locale, description, replace_once):
     start = markup.index('(0,C.jsx)("figcaption"')
     end = markup.index(']}),(0,C.jsx)("div",{className:"showcase-styles"', start)
     caption = (
-        '(0,C.jsx)("figcaption",{"aria-live":"polite","aria-atomic":"true",children:backShown?'
+        'h("figcaption",null,h("span",{"aria-live":"polite","aria-atomic":"true"},backShown?'
         'tx("Apasă pe săgeată ca să revii la poză","Нажмите на стрелку, чтобы вернуть фото"):'
-        'tx("Atinge poza ca să întorci cardul","Коснитесь фото, чтобы перевернуть карту")})'
+        'tx("Atinge poza ca să întorci cardul","Коснитесь фото, чтобы перевернуть карту")),'
+        'h("a",{className:"studio-card-link",target:"_blank",rel:"noopener noreferrer",'
+        'href:studioCardUrl(tx("ro","ru"))},studioCardLabel(tx("ro","ru")),arrow))'
     )
     return markup[:start] + caption + markup[end:]
+
+
+_STUDIO_CASE = """
+        h("a", {className: "stage-case scene-case-link", href: tx("https://mbstudio.scena.life/ro/", "https://mbstudio.scena.life/ru/"), target: "_blank", rel: "noopener noreferrer"},
+          h("img", {src: r === "cover" && location.hash !== "#anketa" ? "__IMAGE__" : undefined,
+            width: 1122, height: 1402, loading: "lazy", decoding: "async",
+            onError: e => {if(e.currentTarget.src !== scenePhoto) e.currentTarget.src = scenePhoto;},
+            alt: ""}),
+          h("div", null,
+            h("span", {className: "stage-case-label"}, tx("Site creat pe SCENA.LIFE", "Сайт на SCENA.LIFE")),
+            h("h3", null, "MB Studio"),
+            h("p", null, tx("Milana Borzova, Chișinău", "Милана Борзова, Кишинёв")),
+            h("span", {className: "stage-case-action"}, tx("Vezi site-ul", "Открыть сайт"), arrow)))
+""".strip()
 
 
 # Inline for the existing single-document delivery and its restrictive CSP.
 _CSS = r"""
 /* SCENA.LIFE / home only */
+.scene-home .showcase-figure .studio-card-link{
+  display:flex;align-items:center;justify-content:center;min-height:44px;
+  gap:6px;font-weight:600;color:#ffccdd;text-underline-offset:4px;
+}
+.scene-home .studio-card-link svg{width:16px;height:16px;flex:none;transform:rotate(-45deg)}
+.scene-home .studio-card-link:hover{text-decoration:underline}
+.scene-home .studio-card-link:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.scene-home .stage-case img{object-position:50% 18%}
+.scene-home .stage-case h3{font-size:clamp(25px,6vw,36px);letter-spacing:-.035em}
+.scene-home .stage-case .stage-case-label{font-size:11px;letter-spacing:.06em}
+.scene-home .stage-case .stage-case-action{gap:6px;font-size:15px}
+.scene-home .stage-case .stage-case-action svg{flex:none}
+@media(max-width:400px){
+ .scene-home .stage-case{grid-template-columns:38% minmax(0,1fr);gap:14px}
+ .scene-home .stage-case>div{padding:16px 12px 16px 0}
+ .scene-home .stage-case p{margin-bottom:16px}
+}
 .scene-home .scene-header .scene-logo {letter-spacing:-.055em;min-height:44px;display:inline-flex;align-items:center}
 .scene-home .scene-header .scene-logo span {align-self:center;transform:translateY(-.28em)}
 .scene-home .scene-header .language-switcher button,.scene-home .scene-share[data-slot=button] {min-width:44px;min-height:44px}

@@ -14,6 +14,7 @@ from tornado.routing import Matcher, Rule
 from tornado.web import RequestHandler
 
 ORIGIN = 'https://scena.life'
+STUDIO_IMAGE = '/mb-studio-f40156e564208ea25ca9.webp'
 ROOT = Path(__file__).resolve().parents[1] / 'public' / 'platform' / 'index.html'
 INDEX = 'index, follow, max-image-preview:large'
 NOINDEX = 'noindex, follow'
@@ -32,7 +33,7 @@ class PlatformReadMatcher(Matcher):
         query = dict(parse_qsl(request.query, keep_blank_values=True))
         if request.path == '/' and (query.get('page', 'scene') != 'scene' or query.get('admin') == '1'):
             return None
-        if request.path in ('/my-card/', '/my-card/sw.js'):
+        if request.path in ('/my-card/', '/my-card/sw.js', STUDIO_IMAGE):
             return {}
         if request.path in ('/', '/robots.txt', '/sitemap.xml', '/llms.txt') or re.fullmatch(r'/(ro|ru|en)(/newcard)?/?', request.path):
             return {}
@@ -79,7 +80,15 @@ def document(locale, *, home=False):
         'value:{locale:a,setLocale:l=>window.location.assign(l==="ru"?"/ru/":"/"),t:(l,u)=>ot(a,l,u)}')
     if home:
         from .home_polish import render_home
-        return render_home(markup, locale, DESCRIPTIONS[locale], replace_once).encode("utf-8")
+        from .anketa import render_editor
+        # Permit only the public studio portrait in addition to inline images.
+        markup = replace_once(markup, 'img-src data: blob:;', f'img-src data: blob: {ORIGIN}{STUDIO_IMAGE};')
+        home_markup = render_home(markup, locale, DESCRIPTIONS[locale], replace_once, STUDIO_IMAGE)
+        from .anketa_perf import compact_editor
+        from .anketa_state import render_state
+        editor = render_editor(home_markup, replace_once)
+        editor = render_state(editor, replace_once)
+        return compact_editor(editor, replace_once).encode("utf-8")
 
     # Keep the device viewer separate from public homepage content.
     heading = 'Всегда на сцене' if locale == 'ru' else 'Mereu pe scenă'
@@ -105,6 +114,12 @@ class PlatformDocument(RequestHandler):
         self.set_header('Cache-Control', 'public, max-age=0, must-revalidate')
         self.set_header('X-Robots-Tag', NOINDEX)
         query = dict(parse_qsl(self.request.query, keep_blank_values=True))
+        if path == STUDIO_IMAGE:
+            # Constant file, content-addressed and served only on platform hosts.
+            self.set_header('Content-Type', 'image/webp')
+            self.set_header('Cache-Control', 'public, max-age=31536000, immutable')
+            self.finish(Path(__file__).with_name(STUDIO_IMAGE[1:]).read_bytes())
+            return
         if path == '/my-card/sw.js':
             self.set_header('Content-Type', 'application/javascript; charset=utf-8')
             self.finish((ROOT.parent / 'device-card-sw.js').read_bytes())

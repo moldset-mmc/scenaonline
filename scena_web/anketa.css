@@ -1,0 +1,408 @@
+/* Limited to the editor. Exported card surfaces keep the selected theme. */
+#anketa .card-journey {
+  --j-bg:#19151b;
+  --j-ink:#fff9fa;
+  --j-muted:#dfcdd6;
+  --j-rule:#624453;
+  --j-border:#a58293;
+  --j-error:#ffb6bd;
+  --j-accent:#ffd1df;
+  --editor-field:#2b222c;
+  --editor-action:#42152a;
+  --editor-text:Manrope,Arial,sans-serif;
+  --editor-display:Georgia,serif;
+  --round-field:16px;
+  --round-panel:24px;
+  --round-action:28px;
+  --step-motion:240ms cubic-bezier(.2,.8,.2,1);
+  --hit:44px;
+  --selection:#ffdae4;
+  --edge:#fce6ef50;
+  --line:#d6acbf42;
+  --page-wash:radial-gradient(ellipse 80% 570px at 14% 0,#5d263bb3,transparent),
+    linear-gradient(162deg,#301925 0,#201720 490px,#17151b 850px);
+  --rail:#482439;
+  --rail-shadow:inset 0 1px 0 #fff7, inset 0 0 0 1px #ffe0ec30, 0 5px 14px #11050c1c;
+  --rail-glass:linear-gradient(165deg,#fff2fb28,transparent 44%,#fff1),#31122199;
+  --pressed-shadow:inset 0 1px 1px #fff,inset 0 -3px 8px #e9a5c15c,0 2px 6px #0002;
+  --cta-shadow:inset 0 1px 1px #fff9;
+  --photo-shade:linear-gradient(180deg,transparent 47%,#17101952 62%,#1b1019ef 94%);
+  --portrait-shade:linear-gradient(180deg,transparent,#1b101990 54%,#1b1019de 100%);
+  --switch-bg:#1b10194d;
+  --switch-edge:#ffe2ec40;
+  --step-border:#e9b6c9;
+  --focus-ink:#fff4e4;
+  --hint-ink:#c8b2bf;
+  --cta-hover:#ffeaf1;
+  --action-hover:#ffffff16;
+  --back-edge:#ffe2ec40;
+  --sample-ink:#fff9f6;
+  --sample-base:#241a24;
+  --sample-edge:#fff3;
+  --sample-caption:#fce1eb;
+  --close-bg:#190e19b8;
+  --close-edge:#ffffff61;
+  --done-ink:#ffe2eb;
+  --caret:#ffdae8;
+  --wordmark-star:#9bc471;
+  --enlarge-bg:#402d39;
+  --enlarge-ink:#fff6fb;
+  --rail-solid:#3c1b2d;
+  background:var(--page-wash);
+  color-scheme:dark;
+  padding-bottom:max(16px,env(safe-area-inset-bottom));
+}
+#anketa :is(.journey-header,.journey-main) {max-width:1080px}
+#anketa .journey-header {min-height:76px;gap:8px;flex-wrap:nowrap;border:0;padding-top:env(safe-area-inset-top)}
+#anketa .journey-wordmark {display:inline-flex;align-items:center;min-height:var(--hit);padding:0;letter-spacing:-.055em}
+#anketa .journey-wordmark span {transform:translateY(-.26em)}
+#anketa .journey-header-actions {width:auto;flex:0 0 auto;gap:12px;padding:0}
+#anketa .language-switcher {background:var(--switch-bg);border:1px solid var(--switch-edge);padding:2px;border-radius:30px}
+#anketa .language-switcher button {border-radius:50%;font-size:.82rem;min-width:var(--hit);min-height:var(--hit);color:var(--j-ink)}
+#anketa .language-switcher [aria-pressed=true] {color:var(--editor-action);background:var(--j-accent)}
+#anketa .form-cover-back {color:var(--j-ink)}
+#anketa .journey-intro {align-items:center;padding:12px 0 14px}
+#anketa .journey-intro>div {display:flex;align-items:baseline;gap:16px}
+#anketa .journey-intro h1 {font:600 1.28rem/1.25 var(--editor-text);letter-spacing:-.018em}
+#anketa .journey-intro>p {font:500 .875rem/1.4 var(--editor-text);color:var(--j-muted);font-variant-numeric:tabular-nums}
+/* One translucent navigation surface with a tactile selection. A solid base
+   is used when transparency, motion or backdrop sampling is unavailable. */
+#anketa .journey-progress {
+  isolation:isolate;position:relative;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;
+  margin:0 0 36px;padding:5px;border-radius:34px;background:var(--rail);
+  box-shadow:var(--rail-shadow);
+}
+@supports (backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px)) {
+  #anketa .journey-progress {
+    background:var(--rail-glass);
+    backdrop-filter:blur(15px) saturate(135%);
+    -webkit-backdrop-filter:blur(15px) saturate(135%);
+  }
+}
+#anketa .journey-progress button {
+  display:flex;flex-direction:row;gap:9px;align-items:center;justify-content:center;
+  padding:4px 2px;min-height:50px;min-width:0;border:0;border-radius:var(--round-action);
+  color:var(--j-ink);background:transparent;
+}
+#anketa .journey-progress button>span {display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;border:0}
+#anketa .journey-progress strong {font-size:15px;font-weight:600}
+/* Keep the light surface behind its own label throughout the transition. */
+#anketa .journey-progress button.is-current {
+  color:var(--editor-action);background-color:var(--selection);
+  box-shadow:var(--pressed-shadow);
+}
+@media (prefers-reduced-motion:no-preference) {
+  #anketa .journey-progress button.is-current {animation:scene-settle var(--step-motion)}
+  @keyframes scene-settle {
+    from {transform:scale(.96,.95)}
+    60% {transform:scale(1.01,1.02)}
+    to {transform:scale(1)}
+  }
+}
+#anketa :is(.journey-header,.journey-main) :focus-visible {outline:2px solid var(--focus-ink);outline-offset:3px}
+#anketa .journey-progress button:focus-visible {outline-offset:-2px}
+#anketa .journey-progress .is-current:focus-visible {outline-color:var(--editor-action)}
+#anketa .journey-preview .personal-card-monogram {opacity:.56}
+#anketa .personal-card-copy h2 {
+  font:400 clamp(1.75rem,11cqw,2.75rem)/1.12 var(--editor-display);letter-spacing:-.02em;
+  color:inherit;margin:0 0 16px;overflow-wrap:anywhere;text-wrap:balance;
+}
+#anketa .has-long-name .personal-card-copy h2 {font-size:clamp(1.625rem,8.5cqw,2.125rem)}
+#anketa [data-theme=night] .personal-card-copy h2 {font-family:var(--editor-text);letter-spacing:-.04em;font-size:clamp(1.75rem,9cqw,2.375rem)}
+#anketa [data-theme=wine] .personal-card-copy h2 {font-style:italic}
+#anketa .journey-heading h2 {font-size:clamp(1.875rem,3.15vw,2.625rem);line-height:1.1}
+#anketa .journey-heading p {margin-bottom:24px;line-height:1.5}
+#anketa .journey-editor :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),select) {
+  color:var(--j-ink);background:var(--editor-field);border:1px solid var(--j-border);
+  border-radius:var(--round-field);font-size:1rem;min-height:52px;
+}
+#anketa .journey-editor input::placeholder {color:var(--hint-ink);opacity:1}
+#anketa .journey-editor input[aria-invalid=true] {border-color:var(--j-error)}
+#anketa .journey-field>label {color:var(--j-ink);font-weight:600}
+#anketa .journey-actions {position:static;margin:20px 0 0;padding:0;background:transparent;gap:12px}
+#anketa :is(.journey-primary,.journey-secondary,.journey-back) {min-height:52px;border-radius:var(--round-action);font-weight:600;line-height:1.35}
+#anketa .journey-primary {background:var(--selection);color:var(--editor-action);border:0;box-shadow:var(--cta-shadow)}
+#anketa .journey-back {min-width:var(--hit);color:var(--j-ink)}
+#anketa .journey-secondary {border-color:var(--j-border)}
+#anketa .journey-details {margin:16px 0}
+#anketa .journey-details summary {min-height:46px}
+#anketa .journey-details summary>span {display:inline-block}
+#anketa .scena-contact-row {border-color:var(--j-border);background:var(--editor-field);color:var(--j-ink)}
+#anketa .scena-contact-row :is(label,legend) {font-size:14px}
+#anketa :is(.scena-contacts-heading>span,.scena-contact-note) {font-size:14px;color:var(--j-muted)}
+#anketa .scena-contacts-heading {flex-wrap:wrap;gap:4px}
+#anketa .scena-contact-remove {color:var(--j-accent)}
+#anketa .scena-contact-add {background:transparent;color:var(--j-accent);border-color:var(--j-border)}
+#anketa .journey-result>.journey-secondary {margin:12px 0}
+#anketa .journey-project-options button {min-height:48px}
+#anketa .intake-notice {padding:16px 0;border-block:1px solid var(--j-rule);scroll-margin:20px}
+#anketa .intake-notice p {margin:0;line-height:1.5}
+#anketa .intake-notice button {margin-top:14px}
+#anketa .journey-footer {margin-top:32px;color:var(--j-muted);gap:8px}
+@media (hover:hover) {
+  #anketa .journey-primary:enabled:hover {background:var(--cta-hover)}
+  #anketa :is(.journey-progress button:not(.is-current),.journey-secondary,.scena-contact-add):enabled:hover {background:var(--action-hover)}
+}
+@media (max-width:859px) {
+  #anketa .card-journey {padding-inline:max(16px,env(safe-area-inset-left)) max(16px,env(safe-area-inset-right))}
+  #anketa .journey-intro {padding:8px 0 12px}
+  #anketa .journey-intro h1 {font-size:1.23rem}
+  #anketa .journey-body {gap:22px}
+  #anketa .personal-card--compact .personal-card-brand {display:none}
+  #anketa .journey-heading h2 {margin-bottom:8px}
+  #anketa .journey-heading p {margin-bottom:18px}
+  #anketa .journey-actions {margin-top:14px}
+  #anketa .journey-footer {margin-top:22px}
+}
+@media (max-width:560px) {
+  #anketa .journey-header-actions {gap:6px}
+  #anketa .form-cover-back {font-size:0;gap:0;justify-content:center;width:var(--hit);min-height:var(--hit);border:1px solid var(--back-edge);border-radius:50%}
+  #anketa .form-cover-back svg {width:20px;height:20px}
+  #anketa .journey-progress {border-radius:28px;padding:4px}
+  #anketa .journey-progress button {flex-direction:row;gap:3px;min-height:44px;border-radius:var(--round-panel)}
+  #anketa .journey-progress button>span {width:14px;height:14px}
+  #anketa .journey-progress strong {font-size:clamp(.82rem,3.6vw,.92rem)}
+  #anketa .journey-header .journey-wordmark {font-size:clamp(18px,5vw,21px)}
+  #anketa .journey-field {margin-bottom:12px}
+  #anketa .journey-actions .journey-primary {font-size:15px;gap:6px;padding:12px}
+}
+@media (max-width:420px) and (max-height:710px) {
+  #anketa .journey-body {gap:16px}
+  #anketa .journey-heading p {margin-bottom:12px}
+  #anketa .journey-details {margin:10px 0}
+  #anketa .journey-actions {margin-top:8px}
+}
+@media (prefers-reduced-transparency:reduce),(forced-colors:active) {
+  #anketa .journey-progress {background:var(--rail-solid);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none}
+}
+@media (max-width:350px) and (max-height:600px) {
+  #anketa .journey-header {min-height:56px}
+  #anketa .journey-intro {padding:4px 0 8px}
+  #anketa .journey-body {gap:12px}
+  #anketa .journey-heading p {line-height:1.4;margin-bottom:8px}
+}
+
+/* The sample is separate from the personal card and its export. */
+#anketa .journey-preview {isolation:isolate;min-width:0}
+#anketa .editor-example {
+  display:grid;align-content:end;position:relative;isolation:isolate;
+  border-radius:var(--round-panel);overflow:hidden;aspect-ratio:5/7;
+  color:var(--sample-ink);background:var(--sample-base);
+}
+#anketa .editor-example img {
+  position:absolute;z-index:-2;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 32%;
+}
+#anketa .editor-example::before {
+  content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;box-shadow:inset 0 0 0 1px var(--sample-edge);
+  background:var(--photo-shade);
+}
+#anketa .example-copy {padding:clamp(22px,2.6vw,36px);display:grid;gap:5px}
+#anketa .editor-example {box-shadow:0 18px 48px #10060f33}
+#anketa .example-close {z-index:1}
+#anketa .example-copy span:first-child {font-size:.875rem;color:var(--sample-caption)}
+#anketa .example-title::after {content:"";position:absolute;inset:0}
+#anketa .example-title:focus-visible::after {outline:3px solid currentColor;outline-offset:-5px;border-radius:14px}
+#anketa .example-title svg {width:.47em;height:.47em;display:inline-block;margin-left:.3em;vertical-align:top;margin-top:.17em;color:var(--sample-caption)}
+#anketa .example-title {color:inherit;text-decoration:none;font:italic 400 clamp(2rem,3.8vw,3.4rem)/1.06 var(--editor-display);letter-spacing:-.035em}
+#anketa .example-close {
+  position:absolute;top:14px;right:14px;background:var(--close-bg);color:var(--j-ink);
+  display:grid;place-items:center;width:var(--hit);height:var(--hit);border-radius:50%;border:1px solid var(--close-edge);
+}
+#anketa .preview-size {display:none;scroll-margin-block:12px}
+#anketa .journey-progress .is-done>span {background:none;color:var(--selection)}
+#anketa .journey-progress .is-done strong {color:var(--done-ink)}
+#anketa .journey-progress button {line-height:1}
+#anketa .journey-field input {caret-color:var(--caret)}
+#anketa .journey-header .journey-wordmark {font-weight:600;letter-spacing:-.05em}
+#anketa .journey-header .journey-wordmark span {color:var(--wordmark-star)}
+#anketa .theme-options label {min-width:0}
+#anketa .theme-sample:has(.style-proof) {height:80px;overflow:hidden;position:relative}
+#anketa .style-proof {display:flex;align-items:center;width:100%;height:100%;gap:10%;font:italic 32px var(--editor-display)}
+#anketa .style-proof img {height:100%;width:48%;object-fit:cover}
+#anketa .style-proof[data-design=night] {font:500 26px var(--editor-text)}
+#anketa .style-proof[data-design=air] {font-style:normal}
+#anketa .theme-sample:has(.style-proof)>svg {position:absolute;top:6px;right:6px}
+#anketa .scena-contact-list:empty {margin:0}
+#anketa .scena-contact-add {margin-top:4px}
+#anketa :is(.scena-contact-row input,.card-request input,#request-error,.journey-heading h2) {scroll-margin-block:18px}
+#anketa .journey-qr-intro {border:0;background:transparent;color:var(--j-muted);padding:0;font-size:.9375rem;line-height:1.5;margin:0 0 20px}
+#anketa .journey-result {max-width:none}
+#anketa .journey-footer {border-color:var(--line);line-height:1.5}
+#anketa .journey-footer>span {max-width:58ch}
+#anketa .journey-details {border-color:var(--line)}
+#anketa .journey-details summary {font-size:15px}
+#anketa .journey-details summary {
+  display:flex;align-items:center;gap:.65rem;list-style:none;
+  min-height:50px;padding:10px 0;font-weight:600;cursor:pointer;
+}
+#anketa .journey-details summary::-webkit-details-marker {display:none}
+#anketa .journey-details summary>span {color:var(--j-muted);font-weight:400;margin:0}
+#anketa .journey-details summary::after {
+  content:"";margin-left:auto;margin-right:6px;flex:none;
+  width:9px;height:9px;border:solid var(--j-accent);border-width:0 1.5px 1.5px 0;
+  transform:translateY(-2px) rotate(45deg);
+}
+#anketa .journey-details[open]>summary::after {transform:translateY(2px) rotate(225deg)}
+#anketa .identity-details {border-top:none;border-bottom:1px solid var(--line);margin-top:6px}
+#anketa .identity-details[open] summary {margin-bottom:.625rem}
+#anketa .portrait-upload {border-radius:var(--round-panel);background:var(--editor-field);border-color:var(--j-border)}
+#anketa .theme-options .theme-sample {border-radius:14px;box-shadow:inset 0 0 0 1px #fff2}
+#anketa .theme-options .is-selected .theme-sample {outline-offset:3px}
+#anketa .scena-contacts {border-color:var(--line);padding-top:20px}
+#anketa .scena-contact-add {border-radius:16px}
+#anketa .journey-field input:focus-visible {border-color:var(--j-accent);outline:2px solid var(--j-accent);outline-offset:2px}
+#anketa .journey-primary {font-size:1rem;letter-spacing:-.01em}
+#anketa .journey-footer {align-items:center;font-size:.84rem}
+#anketa .journey-footer button {color:var(--j-accent)}
+#anketa .journey-online {border-color:var(--line)}
+#anketa .journey-heading h2[tabindex="-1"]:focus-visible {
+  outline:0;box-shadow:-2px 0 var(--j-accent);padding-left:.22em;margin-left:-.22em;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #anketa .journey-details summary::after {transition:transform .2s ease}
+  #anketa :is(.journey-primary,.journey-secondary,.preview-size,.example-close,.scena-contact-add) {
+    transition:transform .15s ease,background-color .18s ease,box-shadow .18s ease;
+  }
+}
+@media (max-width:859px) {
+  #anketa .journey-footer {display:flex;align-items:flex-start;flex-wrap:wrap;gap:4px}
+  #anketa .journey-footer>span {font-size:.8125rem;line-height:1.55}
+  #anketa .journey-heading p {text-wrap:pretty}
+}
+#anketa .journey-heading h2 {letter-spacing:-.033em}
+#anketa .journey-feedback {overflow-wrap:anywhere}
+#anketa .journey-preview :is(h2,p) {overflow-wrap:anywhere;word-break:break-word}
+#anketa .journey-restored {margin:0 0 14px}
+#anketa .journey-intro>div>p {display:none}
+@media (min-width:860px) {
+  #anketa :is(.journey-main,.journey-header) {max-width:1060px}
+  #anketa .journey-header {min-height:86px;border-bottom:1px solid var(--line)}
+  #anketa .journey-main {
+    display:grid;grid-template-columns:minmax(280px,39%) minmax(0,1fr);
+    grid-template-rows:auto auto auto 1fr auto;column-gap:clamp(42px,6vw,84px);
+    align-items:start;position:relative;margin-top:clamp(24px,5vh,58px);
+  }
+  #anketa .journey-body {display:contents}
+  #anketa .journey-intro {grid-area:1/2;padding:4px 0 18px}
+  #anketa .journey-intro h1 {font:600 1.31rem/1.3 var(--editor-text);letter-spacing:-.035em}
+  #anketa .journey-intro>p {font-variant-numeric:tabular-nums;font-weight:500}
+  #anketa .journey-progress {grid-area:2/2;margin-bottom:clamp(28px,5.2vh,46px)}
+  #anketa .journey-restored {grid-area:3/2}
+  #anketa .journey-preview {grid-area:1/1/5/2;justify-self:center;width:100%;max-width:400px;top:16px}
+  #anketa .journey-editor {grid-area:4/2;padding-top:0}
+  #anketa .journey-footer {grid-area:5/1/6/3;margin-top:clamp(20px,4vh,42px)}
+  #anketa .journey-heading h2 {font-size:clamp(2.12rem,3.6vw,3.25rem)}
+  #anketa .journey-heading p {font-size:1.0625rem}
+  #anketa .journey-field>label {font-size:15px}
+  #anketa .journey-actions {margin-top:24px}
+  #anketa .journey-details {margin-top:16px}
+  #anketa .journey-field input {min-height:56px}
+  #anketa .journey-progress button {min-height:46px;gap:6px}
+  #anketa .journey-progress strong {font-size:14px}
+}
+@media (max-width:859px) {
+  #anketa .journey-header {min-height:64px}
+  #anketa .journey-main,#anketa .journey-header {max-width:630px}
+  #anketa .journey-preview {position:relative}
+  #anketa .journey-intro {padding-block:9px 12px}
+  /* Keep the same portrait frame before typing, while editing and on expansion.
+     Beside the miniature only the heading shares its row. Fields stay full width. */
+  #anketa .journey-body:has(.preview-size[aria-expanded=false]) {
+    --portrait-gap:clamp(14px,4.6vw,30px);
+    --portrait-inset:clamp(0px,calc(24vw - 82px),68px);
+    display:grid;grid-template-columns:min(41%,212px) minmax(0,1fr);
+    column-gap:var(--portrait-gap);row-gap:0;align-items:center;
+  }
+  #anketa .journey-preview:has(.preview-size[aria-expanded=false]) {
+    grid-area:1/1;align-self:stretch;display:grid;align-items:center;
+    width:100%;min-width:0;max-width:none;margin:0;
+  }
+  #anketa .journey-body:has(.preview-size[aria-expanded=false]) .journey-editor {display:contents}
+  #anketa .journey-body:has(.preview-size[aria-expanded=false]) .journey-editor>* {grid-column:1/-1}
+  #anketa .journey-body:has(.preview-size[aria-expanded=false]) .journey-editor>.journey-heading {
+    grid-area:1/2;align-self:end;padding-bottom:calc(52px + var(--portrait-inset));min-width:0;
+  }
+  #anketa .journey-body:has(.preview-size[aria-expanded=false]) .journey-heading h2 {
+    font-size:clamp(1.46rem,7.35vw,2.4rem);line-height:1.09;
+    overflow-wrap:anywhere;text-wrap:balance;letter-spacing:-.034em;
+  }
+  #anketa .journey-body:has(.preview-size[aria-expanded=false]) .journey-heading p {
+    margin:10px 0 0;font-size:clamp(.88rem,3.9vw,1.0625rem);line-height:1.43;
+  }
+  #anketa .journey-body:has(.preview-size[aria-expanded=false]) .journey-editor>form {margin-top:clamp(16px,5.4vw,24px)}
+  #anketa .editor-example,#anketa .personal-card--compact .personal-card-front {
+    width:100%;min-height:0;aspect-ratio:5/7;border-radius:14px;
+  }
+  #anketa .journey-preview:has(.preview-size[aria-expanded=false]) .example-copy {padding:max(12px,8%) 8% 8%;gap:3px;background:var(--portrait-shade)}
+  #anketa .journey-preview:has(.preview-size[aria-expanded=false]) .example-copy span:first-child {font-size:clamp(.74rem,3.1vw,.9rem);line-height:1.25}
+  #anketa .journey-preview:has(.preview-size[aria-expanded=false]) .example-title {font-size:clamp(1.06rem,5.45vw,1.8rem)}
+  #anketa .journey-preview:has(.preview-size[aria-expanded=false]) .example-close {display:none}
+  #anketa .personal-card--compact .personal-card-front {justify-content:flex-end;box-shadow:inset 0 0 0 1px var(--sample-edge)}
+  #anketa .personal-card--compact .personal-card-art {inset:0 0 10%}
+  #anketa .personal-card--compact .personal-card-wash {
+    display:block;background:linear-gradient(180deg,transparent 39%,var(--card-surface) 76%);
+  }
+  #anketa .personal-card--compact .personal-card-monogram {font-size:74cqw;line-height:1;transform:translateY(-7%)}
+  #anketa .personal-card--compact .personal-card-copy {margin:0;padding:8%}
+  #anketa .personal-card--compact .personal-card-copy h2 {
+    display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;
+    font-size:clamp(1rem,14cqw,1.85rem);line-height:1.15;margin:0;
+  }
+  #anketa .personal-card--compact.has-long-name .personal-card-copy {
+    padding:10px 6% 7%;background:linear-gradient(transparent,var(--card-surface) 10px);
+  }
+  #anketa .personal-card--compact.has-long-name .personal-card-copy h2 {
+    -webkit-line-clamp:4;font-size:clamp(.84rem,11cqw,1.42rem);
+  }
+  #anketa .personal-card--compact :is(.personal-card-profession,.personal-card-city) {display:none}
+  #anketa .personal-card--compact .personal-card-motion {left:auto;right:0;top:0;border-radius:0 0 0 18px}
+  #anketa .journey-preview:has(.preview-size[aria-expanded=true]) {width:100%;max-width:400px;margin-inline:auto}
+  #anketa .preview-size {
+    display:flex;align-items:center;justify-content:center;gap:6px;
+    min-height:var(--hit);min-width:var(--hit);font-size:14px;
+    border-radius:24px;padding-inline:14px;color:var(--enlarge-ink);
+    border:1px solid var(--edge);background:var(--enlarge-bg);margin:8px auto 0;
+  }
+  #anketa .preview-size[aria-expanded=false] {
+    position:absolute;bottom:var(--portrait-inset);left:calc(100% + var(--portrait-gap));
+    font-size:.85rem;margin:0;padding:6px 11px;white-space:nowrap;
+  }
+  #anketa .journey-preview .preview-size:focus-visible {outline-color:currentColor;outline-offset:-4px}
+  #anketa .journey-heading h2 {font-size:clamp(1.8rem,8.4vw,2.375rem)}
+  #anketa .journey-heading p {font-size:1rem}
+  #anketa .journey-footer {padding-top:12px}
+  #anketa .journey-footer>span {font-size:13px}
+  #anketa .journey-actions button {font-size:1rem}
+  #anketa .journey-progress {margin-bottom:16px}
+  #anketa .journey-preview:has(.personal-card:not(.personal-card--compact)) {width:100%}
+}
+@media (max-width:440px) and (max-height:720px) {
+  #anketa .journey-heading h2 {font-size:1.84rem}
+  #anketa .journey-progress {margin-bottom:18px}
+  #anketa .journey-details summary {font-size:.875rem}
+}
+@media (max-width:359px) {
+  #anketa .card-journey {padding-inline:12px}
+  #anketa .journey-header {min-height:54px}
+  #anketa .journey-heading h2 {font-size:1.6rem}
+  #anketa .journey-intro {padding-block:4px 8px}
+  #anketa .journey-details summary {font-size:.8rem}
+}
+@media (prefers-reduced-motion:no-preference) {
+  #anketa :is(.journey-primary,.journey-secondary,.journey-back,.scena-contact-add,.example-close):active:enabled {transform:scale(.983)}
+}
+@media (prefers-reduced-transparency:reduce),(forced-colors:active) {
+  #anketa .journey-progress,#anketa .example-close {background:var(--rail-solid);box-shadow:none}
+  #anketa .journey-progress button.is-current {background:var(--selection);box-shadow:none;outline:2px solid currentColor;outline-offset:-3px}
+  #anketa .journey-progress button:focus-visible {outline:3px dashed currentColor;outline-offset:-4px}
+}
+@media (forced-colors:active) {
+  #anketa .journey-progress {border:1px solid ButtonText}
+  #anketa .journey-progress button.is-current {outline-color:Highlight}
+  #anketa :is(.journey-main,.journey-header) :focus-visible,
+  #anketa .journey-field input:focus-visible,
+  #anketa .journey-heading h2[tabindex="-1"]:focus-visible {outline:3px dashed Highlight}
+  #anketa :is(.journey-primary,.journey-secondary,.example-close,.preview-size) {border:1px solid ButtonText}
+  #anketa .example-copy {background:Canvas;color:CanvasText}
+}
