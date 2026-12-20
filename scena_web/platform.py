@@ -78,6 +78,8 @@ def document(locale, *, home=False):
         'function eC(){return document.documentElement.lang==="ru"?"ru":"ro"}')
     markup = replace_once(markup, 'value:{locale:a,setLocale:t,t:(l,u)=>ot(a,l,u)}',
         'value:{locale:a,setLocale:l=>window.location.assign(l==="ru"?"/ru/":"/"),t:(l,u)=>ot(a,l,u)}')
+    from .card_motion import apply_card_motion
+    markup = apply_card_motion(markup, replace_once)
     if home:
         from .home_polish import render_home
         from .anketa import render_editor
