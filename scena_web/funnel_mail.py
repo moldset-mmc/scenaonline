@@ -110,23 +110,6 @@ def scan(db, now, max_bytes):
             enqueue(db,ref,subject,text,now,due)
 
 
-    # One owner-requested snapshot. No additional routes or daily scheduler changes.
-    local=datetime.fromtimestamp(now,ZONE)
-    once='owner-snapshot:2026-12-20:v1'
-    if (enabled() and local.date().isoformat()=='2026-12-20'
-            and not known(once) and db.execute(
-                'SELECT 1 FROM funnel_mail_queue WHERE ref=? AND accepted IS NOT NULL',(TEST,)).fetchone()):
-        _,body=build_digest(db,'2026-12-20',now,intraday=True)
-        stamp=local.strftime('%H:%M')
-        title=f'SCENA.LIFE · 20.12.2026 · на {stamp}'
-        body=body.replace('SCENA.LIFE · 20.12.2026 · Кишинёв',
-            title+' по Кишинёву\nПромежуточный отчёт. Рекламные события учитываются с момента запуска аналитики вечером 20 декабря. '
-            'Сравнение с 19 декабря неполное.\n',1)
-        body=body.replace('За сутки · в скобках 19.12.2026','На время среза · в скобках 19.12.2026')
-        body=body.replace('за сутки','к моменту отчёта')
-        enqueue(db,once,title,body,now)
-
-
 def claim(db, now):
     # Atomic across replicas. Reuse the exact request body on ambiguous transport errors.
     row=db.execute("""UPDATE funnel_mail_queue SET attempts=attempts+1,lease=?,next_try=?,
