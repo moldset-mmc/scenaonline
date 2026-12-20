@@ -124,6 +124,10 @@ class LegacyPublicRedirect(RequestHandler):
 
 def with_legacy_redirects(application):
     from .tenants import TenantDocument, tenant_hosts
+    from .funnel_mail import Daily, Health
+    # Vercel can target the primary deployment alias. Only the scheduler may run it.
+    application.add_handlers(r'.*', [(r'/api/internal/scena-daily', Daily)])
+    application.add_handlers(re.escape('scena.life'), [(r'/api/funnel/notifications/status', Health)])
     # Exact platform routes must precede the legacy salon redirects.
     # MB Studio retains its own origin, database, SEO and application handlers.
     application.add_handlers(re.escape('scena.life'), platform_rules())
@@ -150,4 +154,6 @@ async def serve():
     await asyncio.to_thread(bootstrap.initialize)
     from .funnel import initialize_pilot
     await asyncio.to_thread(initialize_pilot)
+    from .funnel_mail import worker
+    await worker()
     await asyncio.Event().wait()

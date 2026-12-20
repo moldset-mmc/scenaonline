@@ -525,6 +525,8 @@ class IntakeStart(IntakeHandler):
         from .funnel import attribution
         tracking = attribution(self.request.headers.get('X-Scena-Funnel')) if self.request.host_name.lower() == 'scena.life' else None
         result = await asyncio.to_thread(self.store.start, payload, ip, tracking)
+        from .funnel_mail import wake
+        wake()
         self.finish(result)
 
 
@@ -557,6 +559,9 @@ class IntakeSend(IntakeHandler):
             # Claim persists before the external side effect; retries cannot duplicate a message.
             state, message_id = await self.telegram.send(telegram_text(row, self.store))
             await asyncio.to_thread(self.store.outcome, identifier, state, message_id)
+            if state != 'sent':
+                from .funnel_mail import wake
+                wake()
             self.finish(receipt({'state': state, 'message_id': message_id}))
         else:
             self.finish(receipt(row))

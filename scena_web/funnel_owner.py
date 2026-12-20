@@ -183,6 +183,8 @@ class Owner(Campaign):
                 result=await self.run(lambda db:ledger(db,data,now))
             except (ValueError,TypeError,OverflowError):
                 raise HTTPError(400) from None
+            from .funnel_mail import wake
+            wake()
             return self.finish(result)
         else:
             raise HTTPError(405)
