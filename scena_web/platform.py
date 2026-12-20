@@ -168,6 +168,18 @@ class PlatformDocument(RequestHandler):
             target = '/ru/' if path == '/ru' else '/'
             self.redirect(target + ('?' + self.request.query if self.request.query else ''), status=308)
             return
+        if path in ('/en','/en/') or (path == '/' and query.get('lang') == 'en'):
+            if path != '/en/':
+                from .newcard import campaign_tags
+                tags = campaign_tags(self.request.query)
+                self.redirect('/en/' + ('?' + tags if tags else ''),status=302)
+                return
+            from .campaign_en import english_document
+            from .funnel import pilot
+            self.set_header('Content-Type','text/html; charset=utf-8')
+            self.set_header('X-Robots-Tag', NOINDEX)
+            self.finish(pilot(self,english_document()))
+            return
         if path == '/' and query.get('lang') in ('ro', 'ru'):
             target = '/ru/' if query['lang'] == 'ru' else '/'
             remaining = [(k,v) for k,v in parse_qsl(self.request.query,keep_blank_values=True) if k != 'lang']
@@ -194,7 +206,8 @@ class PlatformDocument(RequestHandler):
             return
         self.set_header('Content-Type', 'text/html; charset=utf-8')
         self.set_header('X-Robots-Tag', INDEX)
-        self.finish(document(PAGES[path], home=True))
+        from .funnel import pilot
+        self.finish(pilot(self, document(PAGES[path], home=True)))
 
     def head(self):
         self.get()
@@ -209,4 +222,5 @@ def platform_rules():
     from .podium import podium_rules
     # The podium is a platform page too; its matcher answers only its own paths,
     # so the reviewed landing artifact and the language roots keep their handler.
-    return [Rule(PlatformReadMatcher(), PlatformDocument)] + podium_rules()
+    from .funnel import routes
+    return [Rule(PlatformReadMatcher(), PlatformDocument)] + podium_rules() + routes()

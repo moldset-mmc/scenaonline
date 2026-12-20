@@ -62,7 +62,7 @@ class LegacyAlias(PlatformDocument):
         if "admin" in params or keys.count("page") > 1 or keys.count("lang") > 1:
             return self.not_found()
         tracking = [(k, v) for k, v in pairs
-                    if k.startswith("utm_") or k in ("gclid", "fbclid", "yclid")]
+                    if k.startswith("utm_") or k in ("gclid", "fbclid", "yclid", "ttclid", "msclkid")]
         page = params.get("page", "scene")
         lang = params.get("lang", "ro")
         if path in PLATFORM_TARGETS and page == "scene":
@@ -148,4 +148,6 @@ async def serve():
         int(os.environ.get("PORT", "80")), address="0.0.0.0", max_buffer_size=4*1024*1024
     )
     await asyncio.to_thread(bootstrap.initialize)
+    from .funnel import initialize_pilot
+    await asyncio.to_thread(initialize_pilot)
     await asyncio.Event().wait()

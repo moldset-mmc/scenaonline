@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>SCENA.LIFE · Продажи и аналитика</title>
+<style>
+:root{--ink:#281e2e;--plum:#422545;--wine:#93385f;--line:#e6e0e4;--mut:#6b6472;--soft:#f7f1f6;--green:#176649}
+*{box-sizing:border-box}body{margin:0;background:#f5f4f1;color:var(--ink);font:14px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}h1,h2,p{margin:0}h1,h2{line-height:1.18;letter-spacing:-.035em}h1{font-size:clamp(25px,4vw,37px)}h2{font-size:19px}
+header{background:white;border-bottom:1px solid var(--line)}.wrap{max-width:1260px;padding:0 4%;margin:auto}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.top{min-height:67px}.brand{font:24px Georgia,serif;letter-spacing:.08em}.brand span,.over{color:var(--wine)}
+.over{text-transform:uppercase;letter-spacing:.11em;font-weight:bold;font-size:11px;margin-bottom:7px}
+main.wrap{padding-top:26px;padding-bottom:45px}.actions{display:flex;flex-wrap:wrap;gap:9px;align-items:center}
+button,input,select{font:inherit;color:inherit;border:1px solid #d8d1d9;border-radius:9px;background:white;min-height:39px;padding:7px 10px;min-width:0}
+button,summary{cursor:pointer;font-weight:600}button:hover{background:var(--soft)}button:disabled{opacity:.55;cursor:default}button.primary{background:var(--plum);border-color:var(--plum);color:white}button.primary:hover{background:#643864}
+:is(button,input,select,summary):focus-visible{outline:3px solid #bf87b5;outline-offset:2px}button.plain{background:transparent;color:var(--wine);border:none;padding:4px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;min-width:0;color:#584e5c}input,select{color:var(--ink);width:100%}label.check{display:flex;flex-direction:row;align-items:flex-start;gap:9px;font-size:14px;margin:12px 0}input[type=checkbox]{min-height:0;width:19px;height:19px;flex:none;accent-color:var(--plum);margin:0}
+#dates{align-items:flex-end;margin:18px 0}#dates input{width:153px}
+small,.muted{color:var(--mut);font-size:12px;line-height:1.5}.muted{margin-top:7px}.notice{font-size:13px;background:var(--soft);padding:11px 14px;border-radius:10px;margin:12px 0;overflow-wrap:anywhere}.warn{background:#fff0dc;color:#784317}.good{background:#e0f2e9;color:var(--green)}.error{background:#fbe9e6;color:#982f2e}
+.tabs{display:flex;gap:20px;overflow:auto;border-bottom:1px solid var(--line)}.tabs button{background:none;border-radius:0;border:none;border-bottom:3px solid transparent;padding:10px 0;color:var(--mut);white-space:nowrap}.tabs button[aria-pressed=true]{color:var(--wine);border-color:var(--wine)}
+.grid,.kpis,.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.box{background:white;border:1px solid var(--line);border-radius:16px;padding:20px;min-width:0;margin-top:14px}.kpis .box:first-child{background:var(--plum);color:white;border-color:var(--plum)}.kpis .box:first-child small{color:#efe1ee}.figure{font-size:clamp(20px,2vw,28px);font-weight:700;letter-spacing:-.035em;overflow-wrap:anywhere;margin:6px 0}
+.scroll{overflow:auto;margin-top:12px}table{width:100%;border-collapse:collapse;font-size:13px;text-align:right;white-space:nowrap}th,td{padding:10px 8px;border-bottom:1px solid #eee9ee}tr:last-child td{border:0}th{color:var(--mut);font-weight:500;font-size:12px}th:first-child,td:first-child{padding-left:0;text-align:left;font-weight:600}tr:hover td{background:#fbfafb}td:last-child,th:last-child{padding-right:1px}td button{min-height:26px;font-size:13px}
+progress{display:block;appearance:none;height:5px;width:100%;border:none;border-radius:5px;background:#f0ebef;color:var(--wine);margin-top:5px}progress::-webkit-progress-bar{background:#f0ebef;border-radius:5px}progress::-webkit-progress-value{background:var(--wine);border-radius:5px}progress::-moz-progress-bar{background:var(--wine);border-radius:5px}
+dialog{margin:auto 0 auto auto;padding:0;color:var(--ink);width:min(550px,100%);max-width:100%;height:100dvh;max-height:100dvh;border:none}dialog::backdrop{background:#1e112b60}dialog .row:first-child{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);z-index:1;padding:15px 20px}
+#entry{padding:0 20px 24px}fieldset{padding:0;border:0;min-width:0;margin:0}.fields{gap:10px;margin:12px 0}.wide{grid-column:1/-1}
+.line{border-radius:12px;padding:12px;background:#f7f4f7;margin-top:10px}.line .fields{margin:0}.sum{text-align:right;font-size:16px;font-weight:700;color:var(--plum);margin-top:8px}#confirm{width:100%}
+@media(max-width:880px){.grid{display:block}.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}.box{padding:15px}.tabs{gap:15px}}
+@media(max-width:570px){.brand{font-size:19px}.top{min-height:55px}#dates label{flex:1}#dates input{width:100%}.kpis .box{padding:12px}.figure{font-size:19px}.box{border-radius:12px}.tabs button{font-size:13px}.grid .row select{max-width:100%}input,select{font-size:16px}.fields{grid-template-columns:minmax(0,1fr)}#entry{padding:0 14px 20px}.line .fields{gap:6px}}
+</style></head>
+<body>
+<header><div class="wrap row top"><div class="brand">SCENA<span>.LIFE</span></div><button id="logout" class="plain">Выйти из аналитики</button></div></header>
+<main class="wrap">
+<div class="row"><div><p class="over">Кабинет владельца · MDL</p><h1>От визита до оплаты</h1></div><button id="add" class="primary" disabled>＋ Внести операцию</button></div>
+<form id="dates" class="actions">
+<label>С <input required id="start" type="date"></label><label>По <input required id="end" type="date"></label>
+<button id="refresh">Показать</button><button type="button" class="plain" id="prev">Прошлый месяц</button><button type="button" class="plain" id="current">Этот месяц</button>
+</form>
+<p id="notice" role="status" hidden></p><p id="status" role="status" class="notice">Загружаем данные…</p>
+<button hidden id="login">Войти заново</button>
+<div id="report" hidden>
+<nav class="tabs" aria-label="Разделы"><button aria-pressed="true" data-page="overview">Обзор</button><button data-page="traffic" aria-pressed="false">Источники</button><button data-page="journal" aria-pressed="false">Журнал</button></nav>
+<section id="overview"></section><section id="traffic" hidden></section><section id="journal" hidden></section>
+</div>
+</main>
+<dialog id="panel" aria-labelledby="heading">
+<div class="row"><h2 id="heading">Запись в журнал</h2><button id="close" type="button" aria-label="Закрыть">✕</button></div>
+<form id="entry" autocomplete="off"><p class="muted">Записывайте только проведённые операции. Деньги со счёта не списываются. Используйте коды без имён, контактов, номеров карт и счетов.</p>
+<fieldset id="editable">
+<div class="fields"><label>Операция<select id="operation"><option value="payment">Оплата</option><option value="refund">Возврат</option><option value="cancel">Отмена продления</option><option value="expense">Расходы</option></select></label>
+<label>Дата в Кишинёве<input id="date" type="date" required></label></div>
+<fieldset id="payment">
+<div class="fields">
+<label class="wide">Номер заявки из SCENA<input id="intake" list="intakes" required placeholder="Выберите или вставьте UUID" maxlength="36"></label>
+<label class="wide">Код клиента, единый для всех его покупок<input required id="customer" list="customers" maxlength="60"></label>
+<small class="wide">Новому клиенту код присвоен автоматически. Для повторной покупки выберите его прежний код.</small>
+<label>Код платежа из учёта<input required id="pid" maxlength="60" placeholder="Код, например P-AA-1"></label>
+<label>Код заказа<input required maxlength="60" id="order"></label></div>
+<p class="muted">В каждой позиции укажите полученную сумму за все единицы после скидки. Код договора нужен для PRO и ежемесячного контента. При продлении укажите тот же код.</p>
+<div id="lines"></div>
+<button type="button" class="plain" id="more">＋ Ещё позиция</button><div id="total" class="sum"></div>
+</fieldset>
+<fieldset id="refund" hidden disabled><div class="fields">
+<label class="wide">Код исходного платежа<input required id="paid" maxlength="60" list="payments"></label>
+<label>Код позиции<input required id="lineId" maxlength="60" list="items"></label>
+<label>Сумма возврата, MDL<input required id="refundValue" inputmode="decimal"></label>
+<label class="wide">Уникальный код возврата<input required maxlength="60" id="rid"></label></div>
+<p class="muted" id="remaining"></p></fieldset>
+<fieldset id="cancel" hidden disabled>
+<label>Код договора<input id="cancelId" list="subscriptions" required maxlength="60"></label><p class="muted">Оплаченный период продолжает действовать до его окончания.</p>
+</fieldset>
+<fieldset id="expense" hidden disabled><div class="fields">
+<label>Источник<select id="source"></select></label><label>Метка utm_campaign<input id="campaign" maxlength="60" placeholder="При наличии"></label>
+<label>Реклама, MDL<input id="media" inputmode="decimal" required></label><label>Подготовка, MDL<input id="creative" inputmode="decimal" required></label>
+<label>Продажи, MDL<input id="sales" inputmode="decimal" required></label></div>
+<p class="notice warn">Запись заменит расходы за этот день по источнику и кампании. Внесите все три суммы. Ноль означает подтверждённое отсутствие расхода.</p>
+</fieldset>
+<label class="check"><input type="checkbox" required id="verified"><span id="attest"></span></label>
+</fieldset>
+<p id="feedback" role="status" hidden></p>
+<button id="confirm" class="primary">Внести запись</button>
+<button hidden type="button" class="plain" id="again">Войти заново</button>
+</form>
+<datalist id="intakes"></datalist><datalist id="customers"></datalist><datalist id="payments"></datalist><datalist id="items"></datalist><datalist id="subscriptions"></datalist>
+</dialog>
+<template id="lineTemplate">
+<div class="line"><div class="fields">
+<label>Услуга<select class="product"></select></label>
+<label>Оплачено, MDL<input required inputmode="decimal" class="amount"></label>
+<label>Количество<input required type="number" step="1" min="1" max="10000" value="1" class="quantity"></label>
+<label>Скидка всего, MDL<input required inputmode="decimal" value="0" class="discount"></label>
+<label hidden class="contract">Код договора<input class="sub" maxlength="60" list="subscriptions"></label>
+<label hidden class="contract">Месяцев<input class="months" type="number" step="1" min="1" max="36" value="1"></label>
+</div>
+<button type="button" class="plain remove">Убрать позицию</button></div>
+</template>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), q=(e,s)=>e.querySelector(s);
+const names={instagram:'Instagram',tiktok:'TikTok',youtube:'YouTube',card:'Из визиток',organic:'Органика',direct:'Прямой вход',other:'Другие'};
+const products={card:'Публикация',site:'Сайт',booking:'Онлайн-запись',pro:'PRO',content:'Контент разово',contract:'Контент по договору'};
+const statuses={sending:'Отправляется',sent:'Доставлено',failed:'Ошибка',uncertain:'Нет ответа'};
+const routes={example:'Через пример',guest_skip:'Без примера',newcard:'Длинная анкета',undecided:'Без начала'};
+const label=(map,key)=>Object.hasOwn(map,key)?map[key]:'Не определено';
+const n=x=>Number.isFinite(x)?x.toLocaleString('ru-RU'):'—';
+const cash=x=>Number.isFinite(x)?(x/100).toLocaleString('ru-RU',{maximumFractionDigits:2}):'—';
+const ratio=(a,b)=>Number.isFinite(a)&&b>0?(100*a/b).toLocaleString('ru-RU',{maximumFractionDigits:2})+'%':'—';
+const lang=x=>['ro','en','ru'].includes(x)?x.toUpperCase():'—';
+const el=(tag,text,cls)=>{const t=document.createElement(tag);if(text!=null)t.textContent=text;if(cls)t.className=cls;return t};
+function notice(id,text='',type=''){const t=$(id);t.hidden=!text;t.className='notice '+type;t.textContent=text}
+function box(name,note){const b=el('div',null,'box');b.append(el('h2',name));if(note)b.append(el('p',note,'muted'));return b}
+function table(head,rows){
+ if(!rows.length)return el('p','Нет данных за выбранный период.','muted');
+ const wrap=el('div',null,'scroll'),t=el('table'),h=t.createTHead().insertRow(),body=t.createTBody();
+ for(const v of head)h.append(el('th',v));
+ for(const row of rows){const tr=body.insertRow();for(const v of row)tr.insertCell().append(v instanceof Node?v:String(v??'—'))}
+ wrap.tabIndex=0;wrap.append(t);return wrap
+}
+function block(title,note,headers,rows){const b=box(title,note);b.append(table(headers,rows));return b}
+function action(name,fn){const button=el('button',name,'plain');button.type='button';button.onclick=fn;return button}
+function options(id,entries){$(id).replaceChildren(...entries.map(([k,v])=>new Option(v,k)))}
+function localDay(){const parts=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Chisinau',year:'numeric',month:'2-digit',day:'2-digit'});return parts.format(new Date())}
+function period(back){
+ const today=localDay(),day=new Date(today.slice(0,7)+'-01T00:00:00Z');
+ $('end').value=back?new Date(day.getTime()-86400000).toISOString().slice(0,10):today;
+ if(back)day.setUTCMonth(day.getUTCMonth()-1);
+ $('start').value=day.toISOString().slice(0,10)
+}
+const tabs=[...document.querySelectorAll('[data-page]')];
+for(const t of tabs)t.onclick=()=>tabs.forEach(x=>{$(x.dataset.page).hidden=t!==x;x.setAttribute('aria-pressed',String(t===x))});
+let report=null,latest=0;
+async function api(url,data){
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),30000);
+ try{
+  const r=await fetch('/api/funnel/'+url,{method:data?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',signal:ctrl.signal,...(data?{headers:{'Content-Type':'application/json'},body:data}:{})});
+  if(!r.ok)throw r.status;
+  const json=await r.json();if(!json||json.error||json.ok===false)throw 500;return json
+ }finally{clearTimeout(timer)}
+}
+const auth=s=>s===401||s===403;
+function clear(){
+ report=null;$('add').disabled=true;$('report').hidden=true;
+ for(const id of ['overview','traffic','journal','customers','intakes','payments','items','subscriptions'])$(id).replaceChildren()
+}
+async function refresh(){
+ const start=$('start').value,end=$('end').value,id=++latest;
+ clear();$('login').hidden=true;
+ if(!start||!end||end<start||Date.parse(end)-Date.parse(start)>365*86400000){notice('status','Выберите период от 1 до 366 дней.','warn');return}
+ notice('status','Загружаем данные…');
+ try{
+  const r=await api('report?'+new URLSearchParams({start,end}));if(id!==latest)return;
+  report=r;render(r);
+  notice('status',start+' — '+end+' · Кишинёв. '+(r.closed?'Окно в 30 суток закрыто.':'Предварительно. Для части посетителей ещё не прошло 30 суток. Для CAC нужны завершённое наблюдение и покрытие расходов по всем источникам.'),r.closed?'':'warn');
+  $('report').hidden=false;$('add').disabled=false
+ }catch(e){if(id!==latest)return;clear();$('login').hidden=!auth(e);notice('status',auth(e)?'Доступ закрыт. Войдите в кабинет повторно.':'Не удалось загрузить отчёт. Проверьте период и повторите запрос.','error')}
+}
+$('dates').onsubmit=e=>{e.preventDefault();refresh()};
+$('prev').onclick=()=>{period(true);refresh()};$('current').onclick=()=>{period(false);refresh()};
+$('login').onclick=$('again').onclick=()=>location.reload();
+$('logout').onclick=async()=>{latest++;clear();$('entry').reset();$('lines').replaceChildren();try{await api('logout','{}');location.reload()}catch{notice('status','Выход не подтверждён. Нажмите «Выйти» ещё раз.','warn')}};
+
+
+function render(r){
+ const x=r.totals, f=r.funnel, kpis=el('div',null,'kpis');
+ for(const [k,v,note] of [
+  ['Чистые поступления',cash(x.net),'Оплаты за вычетом возвратов'],
+  ['Новые плательщики',n(x.new_payers),'По дате первой оплаты'],
+  ['Стоимость привлечения',cash(x.cac),'CAC за 30 суток с первого входа'],
+  ['Активные договоры',n(x.subscriptions),'На конец периода']
+ ]){
+  const b=el('div',null,'box');b.append(el('strong',k),el('div',v,'figure'),el('small',note));kpis.append(b)
+ }
+ const b=box('Воронка за 30 суток','В порядке событий. Просмотр примера и уведомление в Telegram учитываются отдельно.');
+ const path=el('select');path.setAttribute('aria-label','Маршрут');
+ const paths=[{...f,route:'all'},...(r.routes||[])];
+ paths.forEach((p,i)=>path.add(new Option(i?label(routes,p.route):'Все маршруты',String(i))));
+ const detail=el('div');b.append(path,detail);
+ path.onchange=()=>{
+  const y=paths[Number(path.value)];
+  const stages=[['Вход','visitors']];
+  if(y.route==='example')stages.push(['Пример','examples']);
+  const mixed=y.route==='all'&&paths.some(v=>v.route==='newcard');
+  if(y.route!=='newcard'&&!mixed)stages.push(['Начало создания','starts'],['Готовая визитка','cards'],['Просмотр результата','results'],['Показ предложения','offers']);
+  stages.push(['Заявка сохранена','leads'],['Первая оплата','payers']);
+  detail.replaceChildren(table(['Этап','Участники','К предыдущему'],stages.map(([s,key],i)=>{
+   const cell=el('div',s),count=y[key],v=i?y[stages[i-1][1]]:null;
+   if(i&&v>0&&Number.isFinite(count)){const bar=el('progress');bar.max=v;bar.value=count;bar.setAttribute('aria-label','Доля на этапе «'+s+'»');cell.append(bar)}
+   return [cell,n(count),ratio(count,v)]
+  })),el('p',(mixed?'Для шагов редактора выберите путь посетителя. ':'')+'Пример увидели '+n(y.examples)+' · Доставлено в Telegram '+n(y.delivered)+' · Вход → оплата '+ratio(y.payers,y.visitors),'muted'))
+ };
+ path.onchange();
+ const state=block('Учёт за период','По проведённым операциям в MDL. MRR — месячная сумма действующих договоров.',['Показатель','Значение'],[
+  ['Оплаты',cash(x.gross)],['Возвраты',cash(x.refunds)],['Расходы на привлечение',cash(x.expenses)],
+  ['Привлечено за 30 суток, чел.',n(x.cohort_payers)],['Реклама на плательщика',cash(x.media_cac)],['Повторные оплаты, шт.',n(x.repeat_payments)],['Продления, шт.',n(x.renewals)],['MRR · PRO',cash(x.pro_mrr)],['MRR · Контент',cash(x.content_mrr)]
+ ]);
+ const pair=el('div',null,'grid');pair.append(b,state);
+ $('overview').replaceChildren(kpis,pair,block('Продажи по услугам','Суммы в леях. Прочерк означает, что данных для расчёта нет.', ['Услуга','Единицы','Оплаты','Возвраты','Итого'],(r.products||[]).map(v=>[v.product_code==='content'?'Контент':label(products,v.product_code),n(v.units),cash(v.gross),cash(v.refunds),cash(v.net)])),
+ el('p','Заявки без аналитики — '+n(x.unattributed)+'. Пробелы в цепочке — '+n(f.gaps)+'. Платежи без привязки — '+n(x.unlinked_payments)+'. Оплаты с неопределённой датой отсечения — '+n(x.unknown_window)+'.','notice'));
+ const bySource=v=>[label(names,v.source),n(v.visitors),n(v.leads),n(v.payers),cash(v.expenses),cash(v.cac),cash(v.net)];
+ const head=['Источник','Входы','Заявки','Новые за 30 дней','Расходы','CAC','Поступления'];
+ $('traffic').replaceChildren(
+  block('Первый источник','Входы относятся к началу пути. Для CAC учитываются первые покупки за 30 суток, даже при пробелах. Для расчёта нужны затраты по каждой кампании. Поступления за вычетом возвратов относятся к дате операции.',head,(r.sources||[]).map(bySource)),
+  block('Языки',null,['Язык','Входы','Заявки','Новые за 30 дней','Поступления'],(r.languages||[]).map(v=>[lang(v.locale),n(v.visitors),n(v.leads),n(v.payers),cash(v.net)])),
+  block('Площадки и языки','Последовательный путь от перехода к первой покупке.', ['Площадка','Язык','Входы','Примеры','Старт','Визитки','Результат','Показ услуг','Заявки','Платят'],(r.matrix||[]).map(v=>[label(names,v.source),lang(v.locale),...['visitors','examples','starts','cards','results','offers','leads','payers'].map(k=>n(v[k]))])),
+  block('Кампании',null,['Кампания',...head],(r.campaigns||[]).map(v=>[v.campaign||'Без метки',...bySource(v)])),
+  block('Объявления и ролики','По метке utm_content первого перехода. Расходы кампании между роликами не распределяются.',['Площадка','Канал','Кампания','Ролик','Язык','Входы','Заявки','Новые за 30 дней','Поступления'],(r.creatives||[]).map(v=>[label(names,v.source),v.medium||'—',v.campaign||'—',v.content||'—',lang(v.locale),n(v.visitors),n(v.leads),n(v.payers),cash(v.net)])),
+  block('Последний непрямой источник','К моменту подачи заявки. Те же покупки в другом разрезе. Суммы с первым источником не складываются.', ['Источник','Новые плательщики','Поступления'],(r.last_touch||[]).map(v=>[label(names,v.source),n(v.payers),cash(v.net)]))
+ );
+ const intakes=r.intakes||[],payments=r.payments||[];
+ const entries=payments.flatMap(p=>p.lines.map(l=>({...l,p})));
+ $('journal').replaceChildren(
+  block('Недавние заявки','До 100 последних заявок за всё время. Сообщение Telegram не подтверждает оплату.', ['Дата','Учёт','Номер заявки','Источник','Язык','Запрос','Telegram'],intakes.map(v=>[v.date,action('Внести оплату',()=>openEntry('payment',v)),v.intake_id,label(names,v.source),lang(v.locale),label(products,v.product_code),label(statuses,v.state)])),
+  block('Платежи по позициям','До 100 последних платежей за всё время.', ['Дата','Платёж','Позиция','Действие','Услуга','Оплата','Возвращено','Клиент','Договор','Заказ','Заявка'],entries.map(l=>[l.p.date,l.p.payment_id,l.line_id,l.amount_minor>(l.refunded_minor||0)?action('Возврат',()=>openEntry('refund',l)):'Возвращено',label(products,l.product_code==='content'&&l.subscription_id?'contract':l.product_code),cash(l.amount_minor),cash(l.refunded_minor),l.p.customer_id,l.subscription_id||'—',l.p.order_id,l.p.intake_id])),
+  block('Расходы','За выбранный период.', ['Дата','Источник','Кампания','Реклама','Материалы','Продажи','Действие'],(r.expenses||[]).map(v=>[v.date,label(names,v.source),v.campaign||'—',cash(v.media),cash(v.creative),cash(v.sales),action('Исправить',()=>openEntry('expense',v))]))
+ );
+ options('intakes',intakes.map(v=>[v.intake_id,[v.date,label(names,v.source),lang(v.locale)].join(' · ')]));
+ const customerCodes=new Set([...intakes,...payments].map(v=>v.customer_id).filter(Boolean));
+ options('customers',[...customerCodes].map(k=>[k,k]));
+ options('payments',payments.map(p=>[p.payment_id,p.date]));
+ options('subscriptions',[...new Map(entries.filter(l=>l.subscription_id).map(l=>[l.subscription_id,l.p.customer_id]))]);
+}
+const actions={payment:'Сверил поступление, сумму и код клиента с учётом.',refund:'Сверил проведённый возврат с исходной позицией.',cancel:'Проверил отмену продления договора. Следующий срок потребует нового кода.',expense:'Проверил суммы и подтверждаю замену расходов за этот день.'};
+options('source',Object.entries(names));
+let pending='',busy=false;
+const code=el=>{
+ const v=el.value.trim();
+ if(!/^[A-Za-z0-9_-]{1,60}$/.test(v)||(/(?:\d[-_]*){7}/.test(v)&&!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(v))){
+  el.focus();throw Error('Для кодов используйте латинские буквы, цифры, дефис и подчёркивание. Длинные номера замените внутренним кодом, например P-ABC-17.')
+ }
+ return v
+};
+function bani(el,allowZero=false){
+ const v=el.value.trim().replace(',','.');
+ if(!/^\d{1,9}(?:\.\d{1,2})?$/.test(v)||(!allowZero&&Number(v)===0)){
+  el.focus();throw Error('Введите сумму в леях с точностью до двух знаков. Ноль допустим только для расходов.')
+ }
+ return Math.round(Number(v)*100)
+}
+function updated(){$('verified').checked=false;notice('feedback')}
+function recalc(){
+ const values=[...$('lines').querySelectorAll('.amount')].map(t=>t.value.trim().replace(',','.'));
+ const total=values.every(v=>/^\d{1,9}(?:\.\d{1,2})?$/.test(v)&&Number(v)>0)?values.reduce((s,v)=>s+Math.round(Number(v)*100),0):null;
+ $('total').textContent='Оплачено по всем позициям · '+cash(total)+' MDL';
+ $('more').disabled=values.length>=10;
+ $('lines').querySelectorAll('.remove').forEach(e=>e.hidden=values.length===1)
+}
+function addLine(product='card'){
+ const row=$('lineTemplate').content.firstElementChild.cloneNode(true),choice=q(row,'.product'),sub=q(row,'.sub'),months=q(row,'.months');
+ for(const [key,val] of Object.entries(products))choice.add(new Option(val,key));
+ choice.value=Object.hasOwn(products,product)?product:'card';
+ choice.onchange=()=>{
+  const contract=['pro','contract'].includes(choice.value);
+  row.querySelectorAll('.contract').forEach(label=>label.hidden=!contract);
+  for(const f of [sub,months]){f.required=contract;f.disabled=!contract}
+ };
+ choice.onchange();
+ q(row,'.remove').onclick=()=>{row.remove();updated();recalc()};
+ $('lines').append(row);updated();recalc()
+}
+$('more').onclick=()=>addLine();
+function setMode(){
+ const mode=$('operation').value;
+ for(const key of Object.keys(actions))$(key).hidden=$(key).disabled=key!==mode;
+ $('attest').textContent=actions[mode];updated()
+}
+$('operation').onchange=setMode;
+$('entry').oninput=e=>{if(e.target.id!=='verified')updated();if(e.target.classList.contains('amount'))recalc()};
+function setIntake(){
+ const v=report?.intakes.find(x=>x.intake_id===$('intake').value.trim());
+ $('customer').value=v?.customer_id||crypto.randomUUID();
+ if(v?.product_code&&$('lines').children.length===1&&!q($('lines'),'.amount').value){
+  const product=q($('lines'),'.product');
+  if(Object.hasOwn(products,v.product_code)){product.value=v.product_code;product.onchange()}
+ }
+}
+$('intake').onchange=setIntake;
+function sourceLine(){
+ return report?.payments.find(p=>p.payment_id===$('paid').value.trim())?.lines.find(l=>l.line_id===$('lineId').value.trim())
+}
+function showBalance(){
+ const l=sourceLine();
+ $('remaining').textContent=l?'Остаток по позиции · '+cash(l.amount_minor-(l.refunded_minor||0))+' MDL':'';
+}
+$('paid').onchange=()=>{
+ const p=report?.payments.find(v=>v.payment_id===$('paid').value.trim());
+ options('items',(p?.lines||[]).map(l=>[l.line_id,label(products,l.product_code)]));
+ $('lineId').value=p?.lines.length===1?p.lines[0].line_id:'';showBalance()
+};
+$('lineId').onchange=showBalance;
+function openEntry(mode,record={}){
+ $('entry').reset();$('operation').value=mode;$('date').max=localDay();$('date').value=mode==='expense'&&record.date||localDay();
+ $('order').value=crypto.randomUUID();$('intake').value=record.intake_id||'';
+ $('lines').replaceChildren();addLine();setIntake();$('paid').value=record.p?.payment_id||'';$('paid').onchange();
+ if(mode==='refund'){$('lineId').value=record.line_id;showBalance()}
+ if(mode==='expense'){
+  $('source').value=record.source;$('campaign').value=record.campaign;
+  for(const key of ['media','creative','sales'])$(key).value=(record[key]/100).toFixed(2)
+ }
+ pending='';$('editable').disabled=false;$('confirm').disabled=false;$('confirm').textContent='Внести запись';$('again').hidden=true;
+ setMode();$('panel').showModal();$('panel').scrollTop=0
+}
+$('add').onclick=()=>openEntry('payment');
+$('close').onclick=()=>{if(!busy)$('panel').close()};
+$('panel').oncancel=e=>{if(busy)e.preventDefault()};
+function body(){
+ const operation=$('operation').value,a={operation,date:$('date').value,confirmed:$('verified').checked};
+ if(!a.confirmed)throw Error('Подтвердите сверку операции.');
+ if(operation==='payment'){
+  const id=$('intake').value.trim().toLowerCase();
+  if(!/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/.test(id))throw Error('Введите полный номер заявки SCENA.');
+  const lines=[...$('lines').children].map((row,index)=>{
+   const product=q(row,'.product').value;
+   const l={line_id:'L'+(index+1),product_code:product==='contract'?'content':product,amount_minor:bani(q(row,'.amount')),quantity:Number(q(row,'.quantity').value),discount_minor:bani(q(row,'.discount'),true)};
+   if(['pro','contract'].includes(product)){l.subscription_id=code(q(row,'.sub'));l.months=Number(q(row,'.months').value)}
+   return l
+  });
+  if(lines.reduce((v,l)=>v+l.amount_minor,0)>99999999999)throw Error('Превышен предел суммы платежа.');
+  return {...a,payment_id:code($('pid')),intake_id:id,customer_id:code($('customer')),order_id:code($('order')),lines}
+ }
+ if(operation==='refund'){
+  const amount_minor=bani($('refundValue')),l=sourceLine();
+  if(l&&amount_minor>l.amount_minor-(l.refunded_minor||0))throw Error('Сумма больше невозвращённого остатка позиции.');
+  return {...a,refund_id:code($('rid')),payment_id:code($('paid')),line_id:code($('lineId')),amount_minor}
+ }
+ if(operation==='cancel')return {...a,subscription_id:code($('cancelId'))};
+ const campaign=$('campaign').value.trim();
+ if(!/^[a-z0-9_-]{0,60}$/.test(campaign)||campaign.startsWith('scena_qa_'))throw Error('Используйте рабочую метку из маленьких латинских букв, цифр, дефисов или подчёркиваний.');
+ if(campaign)code($('campaign'));
+ return {...a,campaign,source:$('source').value,media:bani($('media'),true),creative:bani($('creative'),true),sales:bani($('sales'),true)}
+}
+$('entry').onsubmit=async e=>{
+ e.preventDefault();if(busy)return;
+ if(!pending){try{pending=JSON.stringify(body())}catch(error){notice('feedback',error.message,'error');return}}
+ busy=true;$('close').disabled=true;$('editable').disabled=true;$('confirm').disabled=true;
+ notice('feedback','Проверяем и записываем…');
+ try{
+  const r=await api('ledger',pending);if(r.ok!==true)throw 500;
+  const op=JSON.parse(pending);
+  pending='';$('panel').close();
+  notice('notice',(r.duplicate?'Запись с этими данными уже есть. Повтор не добавлен.':'Запись сохранена.')+' '+op.date+' · '+(op.payment_id||op.subscription_id||label(names,op.source)),'good');
+  await refresh();
+ }catch(err){
+  if(auth(err)){
+   pending='';$('entry').reset();$('lines').replaceChildren();clear();$('again').hidden=false;$('login').hidden=false;notice('feedback','Сессия завершилась. После входа проверьте журнал перед повторной записью.','error')
+  }else if([400,404,409,413,422].includes(err)){
+   pending='';$('verified').checked=false;$('editable').disabled=false;$('confirm').disabled=false;$('confirm').textContent='Внести запись';
+   notice('feedback','Запись отклонена. Сверьте коды, даты, суммы, заявку и данные ранее проведённых операций.','error')
+  }else{
+   $('confirm').textContent='Повторить с тем же кодом';$('confirm').disabled=false;
+   notice('feedback','Сервер не подтвердил запись. При повторе отправятся те же данные. Перед созданием новой записи проверьте журнал.','warn')
+  }
+ }finally{busy=false;$('close').disabled=false}
+};
+window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+period(false);refresh();
+</script>
+</body></html>

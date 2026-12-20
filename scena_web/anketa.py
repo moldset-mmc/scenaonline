@@ -175,4 +175,11 @@ def _editor_controls(markup, once):
          'S("")},required:true,...requestErrorProps(f,errorField,"consent")'),
     ):
         markup = once(markup, old, new)
+    # Instrument validated transitions only. No inline analytics in the offline card.
+    for before, after in (
+        ('Kx(ee,Q),scenaRememberDevice(r)', 'Kx(ee,Q),U==="html"&&window.scenaFunnel?.exported(),scenaRememberDevice(r)'),
+        ('i(U),f({}),b(""),Se({}),z(!1)', 'U===3&&n!==3&&window.scenaFunnel?.created(),i(U),f({}),b(""),Se({}),z(!1)'),
+        ('function Xe(){fe.current++', 'function Xe(){window.scenaFunnel?.reset();fe.current++'),
+    ):
+        markup = once(markup, before, after)
     return markup

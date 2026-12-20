@@ -23,16 +23,20 @@ def document():
     return (ROOT / 'index.html').read_bytes()
 
 
+def campaign_tags(query):
+    return urlencode([(k,v) for k,v in parse_qsl(query,keep_blank_values=True)
+                      if k.lower().startswith('utm_') or k.lower() in ('gclid','fbclid','yclid','msclkid','ttclid')])
+
+
 class NewCard(RequestHandler):
     def get(self):
         # The legacy questionnaire is Russian. Route an explicit Romanian
         # request to the localized editor, without forwarding unrelated state.
-        if self.request.host_name.lower() == 'scena.life' and self.get_query_argument('lang', '') == 'ro':
-            params = parse_qsl(self.request.query, keep_blank_values=True)
-            tags = urlencode([(k, v) for k, v in params
-                              if k.startswith('utm_') or k in ('gclid', 'fbclid', 'yclid')])
+        lang = self.get_query_argument('lang', '')
+        if self.request.host_name.lower() == 'scena.life' and lang in ('ro','en'):
+            tags = campaign_tags(self.request.query)
             self.set_header('Cache-Control', 'no-store')
-            self.redirect('/' + ('?' + tags if tags else '') + '#anketa', status=302)
+            self.redirect(('/en/' if lang=='en' else '/') + ('?' + tags if tags else '') + '#anketa', status=302)
             return
         if self.request.path.endswith('/'):
             query = '?' + self.request.query if self.request.query else ''
@@ -45,7 +49,8 @@ class NewCard(RequestHandler):
         markup = document()
         if indexable:
             markup = markup.replace(b'content="noindex,follow"', b'content="index, follow, max-image-preview:large"', 1)
-        self.finish(markup)
+        from .funnel import pilot
+        self.finish(pilot(self, markup))
 
     def head(self):
         self.get()

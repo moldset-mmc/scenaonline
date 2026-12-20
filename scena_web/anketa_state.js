@@ -88,7 +88,7 @@ function readSceneAttempts() {
     item && Object.keys(item).length === 4 &&
     typeof item.key === "string" && /^[0-9a-f]{64}$/.test(item.key) &&
     typeof item.id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(item.id) &&
-    (item.lang === "ru" || item.lang === "ro") &&
+    (item.lang === "ru" || item.lang === "ro" || item.lang === "en") &&
     Number.isSafeInteger(item.expires) && item.expires > now && item.expires <= now + sceneRetryLifetime
   ) : [];
   saveSceneAttempts(live, items != null && (items.length !== live.length || live.length > 24));
@@ -108,7 +108,7 @@ async function sceneRequestIdentity(goal, answers, manifest, locale, version) {
     identity = {key, id:crypto.randomUUID(), lang:locale, expires:Date.now() + sceneRetryLifetime};
     saveSceneAttempts([...attempts, identity]);
   }
-  return {id:identity.id, answers:{...answers, languages:[identity.lang === "ru" ? "Русский" : "Română"]}};
+  return {id:identity.id, answers:{...answers, languages:[identity.lang === "ru" ? "Русский" : identity.lang === "en" ? "English" : "Română"]}};
 }
 
 function forgetSceneRequest(id) {

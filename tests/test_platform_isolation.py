@@ -164,8 +164,17 @@ class PlatformIsolationTests(AsyncHTTPTestCase):
             self.assertEqual(r.code,308)
             self.assertEqual(r.headers['Location'],target)
 
+    def test_english_campaign_is_a_real_unindexed_editor(self):
+        page=self.get('/en/?utm_source=youtube')
+        self.assertEqual(page.code,200)
+        self.assertIn('noindex',page.headers['X-Robots-Tag'])
+        self.assertIn(b'<html lang="en">',page.body)
+        self.assertIn(b'Create my card',page.body)
+        self.assertIn(b'/api/funnel/client.js',page.body)
+        self.assertEqual(self.get('/en?utm_source=youtube').headers['Location'],'/en/?utm_source=youtube')
+
     def test_unpublished_language_routes_do_not_redirect_to_salon(self):
-        for path in ('/en','/en/','/en/newcard','/ro/newcard','/ru/newcard'):
+        for path in ('/en/newcard','/ro/newcard','/ru/newcard'):
             r=self.get(path)
             self.assertEqual(r.code,404)
             self.assertNotIn('Location',r.headers)

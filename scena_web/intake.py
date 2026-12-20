@@ -230,20 +230,23 @@ class Store:
             fail(404, 'Ссылка недоступна или срок её действия истёк.')
         return row
 
-    def start(self, payload, ip):
+    def start(self, payload, ip, tracking=None):
         identifier, answers, manifest = validate(payload)
         fingerprint = hashlib.sha256(canonical([answers, manifest]).encode()).hexdigest()
         ip_hash = hmac.new(self.config.blob.encode(), ('ip:' + ip).encode(), hashlib.sha256).hexdigest()
         now = time.time()
         def create(db):
-            db.execute('''INSERT OR IGNORE INTO intake(id,fingerprint,answers,manifest,ip_hash,created,expires,reserved_bytes)
+            inserted = db.execute('''INSERT OR IGNORE INTO intake(id,fingerprint,answers,manifest,ip_hash,created,expires,reserved_bytes)
                 SELECT ?,?,?,?,?,?,?,? WHERE
                 (SELECT count(*) FROM intake WHERE ip_hash=? AND created>?) < 4 AND
                 (SELECT count(*) FROM intake) < 2000 AND
-                (SELECT COALESCE(sum(reserved_bytes),0) FROM intake) + ? <= ?''',
+                (SELECT COALESCE(sum(reserved_bytes),0) FROM intake) + ? <= ? RETURNING id''',
                 (identifier, fingerprint, canonical(answers), canonical(manifest), ip_hash, now, now + TTL,
                  sum(p['bytes'] for p in manifest), ip_hash, now - 3600,
-                 sum(p['bytes'] for p in manifest), self.config.max_bytes))
+                 sum(p['bytes'] for p in manifest), self.config.max_bytes)).fetchone()
+            if inserted and tracking:
+                from .funnel import bind
+                bind(self, db, tracking, identifier)
             return db.execute('SELECT * FROM intake WHERE id=?', (identifier,)).fetchone()
         row = self.run(create)
         if not row:
@@ -296,9 +299,12 @@ class Store:
 
     def claim(self, identifier, token):
         row = self.authorize(identifier, token, 'upload')
-        claimed = self.run(lambda db: db.execute('''UPDATE intake SET state='sending' WHERE id=? AND state='uploading'
+        from .funnel import transition
+        def update(db):
+            return db.execute('''UPDATE intake SET state='sending' WHERE id=? AND state='uploading'
             AND (SELECT count(*) FROM intake_photos WHERE intake_id=?)=? RETURNING id''',
-            (identifier, identifier, len(json.loads(row['manifest'])))).fetchone())
+            (identifier, identifier, len(json.loads(row['manifest'])))).fetchone()
+        claimed = self.run(lambda db: transition(self, db, update, identifier, 'stored'))
         if not claimed and row['state'] == 'uploading':
             # A concurrent send may have won. Re-read before declaring missing uploads.
             row = self.row(identifier)
@@ -307,7 +313,14 @@ class Store:
         return row, bool(claimed)
 
     def outcome(self, identifier, state, message_id=None):
-        self.run(lambda db: db.execute("UPDATE intake SET state=?, message_id=? WHERE id=? AND state='sending'", (state, message_id, identifier)))
+        from .funnel import transition
+        def update(db):
+            return db.execute("UPDATE intake SET state=?, message_id=? WHERE id=? AND state='sending' RETURNING id",
+                              (state, message_id, identifier)).fetchone()
+        if state == 'sent' and type(message_id) is int and message_id > 0:
+            self.run(lambda db: transition(self, db, update, identifier, 'delivered'))
+        else:
+            self.run(update)
 
 
 def receipt(row):
@@ -509,7 +522,9 @@ class IntakeStart(IntakeHandler):
         ip = self.request.headers.get('X-Vercel-Forwarded-For', '').split(',')[0].strip() if os.getenv('VERCEL') else self.request.remote_ip
         if not ip:
             fail(503, 'Сервис временно недоступен.')
-        result = await asyncio.to_thread(self.store.start, payload, ip)
+        from .funnel import attribution
+        tracking = attribution(self.request.headers.get('X-Scena-Funnel')) if self.request.host_name.lower() == 'scena.life' else None
+        result = await asyncio.to_thread(self.store.start, payload, ip, tracking)
         self.finish(result)
 
 
