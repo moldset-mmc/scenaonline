@@ -107,6 +107,8 @@ def document(locale, *, home=False):
         editor = render_editor(home_markup, replace_once)
         editor = render_state(editor, replace_once)
         editor = render_contacts(editor, replace_once)
+        from .pdf_tools import integrate
+        editor = integrate(editor, replace_once)
         return compact_editor(editor, replace_once).encode("utf-8")
 
     # Keep the device viewer separate from public homepage content.
@@ -139,7 +141,8 @@ class PlatformDocument(RequestHandler):
             self.set_header('Vercel-CDN-Cache-Control', 'no-store')
             self.set_header('Content-Security-Policy', (
                 "default-src 'none'; img-src data: blob:; font-src data:; "
-                "style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+                "style-src 'unsafe-inline'; script-src 'unsafe-inline' https://scena.life/card-pdf/mmc-v1.js; "
+                "connect-src https://scena.life/card-pdf/mmc-v1.pdf; "
                 "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
             ))
             self.finish((ROOT.parents[1] / 'tenants' / 'mmc' / 'index.html').read_bytes())
@@ -223,4 +226,5 @@ def platform_rules():
     # The podium is a platform page too; its matcher answers only its own paths,
     # so the reviewed landing artifact and the language roots keep their handler.
     from .funnel import routes
-    return [Rule(PlatformReadMatcher(), PlatformDocument)] + podium_rules() + routes()
+    from .pdf_tools import pdf_routes
+    return [Rule(PlatformReadMatcher(), PlatformDocument)] + pdf_routes() + podium_rules() + routes()

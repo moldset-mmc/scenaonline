@@ -46,8 +46,8 @@ def enabled():
 
 def inject(markup):
     """The first CSP belongs to the home page. Do not modify the exported HTML's CSP."""
-    markup = markup.replace(b"script-src 'unsafe-inline';",
-                            b"script-src 'unsafe-inline' https://scena.life/api/funnel/client.js;", 1)
+    markup = markup.replace(b"script-src 'unsafe-inline'",
+                            b"script-src 'unsafe-inline' https://scena.life/api/funnel/client.js", 1)
     return markup.replace(b'</head>', b'<script defer referrerpolicy="no-referrer" src="/api/funnel/client.js"></script></head>', 1)
 
 

@@ -134,6 +134,7 @@ class PlatformIsolationTests(AsyncHTTPTestCase):
         original, export = policy.findall(ROOT.read_text(encoding='utf-8'))
         base = original.replace("connect-src 'none';", "connect-src 'self';")
         home = base.replace('img-src data: blob:;', f'img-src data: blob: https://scena.life{STUDIO_IMAGE};')
+        home = home.replace("script-src 'unsafe-inline';","script-src 'unsafe-inline' https://scena.life/card-pdf/v1.js;")
         viewer = base.replace("connect-src 'self';", "connect-src 'self'; worker-src 'self';")
         for path, expected in (('/', home), ('/ru/', home), ('/my-card/', viewer), ('/my-card/?lang=ru', viewer)):
             with self.subTest(path=path):

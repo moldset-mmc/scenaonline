@@ -1,0 +1,8 @@
+.scena-share button{cursor:pointer;min-height:48px;border-radius:15px;padding:10px 14px;font:700 15px Manrope,Arial,sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #e9ddd9aa;background:none;color:#fff5ed}
+.scena-share [data-scena-send]{margin-left:8px;color:#171b24;background:#f8ecde}
+.scena-share button:focus-visible{outline:3px solid #c5e79f;outline-offset:2px}
+.scena-share button[aria-busy]{opacity:.65}
+.personal-card[data-turn=full] :is(.personal-card-front,.personal-card-back){visibility:visible;transition:visibility 0s linear 108ms}
+.personal-card[data-turn=full] :is(.personal-card-front,.personal-card-back)[aria-hidden=true]{visibility:hidden;pointer-events:none}
+.personal-card .scena-qr-select,.personal-card .scena-qr-select option{color-scheme:light;background:#fff;color:#211923;-webkit-text-fill-color:#211923}
+.personal-card .scena-qr-image{width:min(100%,clamp(176px,24svh,248px))}

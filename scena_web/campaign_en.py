@@ -285,6 +285,7 @@ _LABELS = {
     "Codul QR este pregătit pentru salvare.": "Your QR code is ready to save.",
     "Codul QR nu a putut fi salvat. Îl poți arăta pe ecran.": "Couldn’t save the QR code. You can still show it on screen.",
     "Codul QR nu a putut fi salvat.": "Couldn’t save the QR code.",
+    "Deschide linkul ↗": "Open link ↗",
     "Trimite contactul": "Share contact",
     "SCENA.LIFE · Mereu pe scenă": "SCENA.LIFE · Always on stage",
     "Mereu pe scenă": "Always on stage",
