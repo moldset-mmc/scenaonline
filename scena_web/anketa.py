@@ -67,12 +67,24 @@ def render_editor(markup, replace_once):
 
 
 def _editor_controls(markup, once):
-    """Bridge to the reviewed React export. Keep all input and export logic in place."""
+    """Bridge to the reviewed React export. Separate HTML and PDF downloads."""
     # Replace at unique semantic anchors in the hash-checked export only.
     def span(text, first, stop, replacement):
         start = text.index(first)
         end = text.index(stop, start)
         return once(text, text[start:end], replacement)
+
+    # Only the public editor uses this writer. Keep the existing device viewer
+    # able to import both legacy cards with cached PDFs and lightweight cards.
+    markup = span(markup, '  let pdfAnchor = "";', '  const { photo, ...portableDraft }', '')
+    markup = once(markup, ' + pdfAnchor + ', ' + ')
+    markup = once(markup, 'draft: portableDraft, pdfLocale: locale', 'draft: portableDraft')
+    markup = span(markup, '  const status = root.querySelector("[role=status]");',
+                  '  // A contact action sits', '')
+    markup = once(markup, 'new Blob([await Wx(je.current,r,l)],{type:"text/html;charset=utf-8"})',
+                  'await sceneLightHtml(je.current,r,l)')
+    markup = once(markup, 'b(Q instanceof Error&&Nl(Q.message)?',
+                  'b(Q instanceof SceneExportLimit?sceneLimitMessage(l):Q instanceof Error&&Nl(Q.message)?')
 
     markup = span(markup, 'className:"journey-progress","aria-label":',
                   'D&&(0,w.jsxs)("div",{className:"journey-restored"',

@@ -143,6 +143,57 @@ function restoreExportHeading(card) {
   title.replaceWith(original);
 }
 
+// The cap applies to all UTF-8 bytes of the finished download. Never mutate
+// the user's draft, the on-screen preview, or the separate PDF's source.
+const SCENE_HTML_LIMIT = 300000;
+class SceneExportLimit extends Error {}
+
+function sceneLimitMessage(locale) {
+  return locale === "ru"
+    ? "Визитка превышает 300 КБ. Уменьшите фото или сократите список контактов и попробуйте снова."
+    : "Cartea de vizită depășește 300 kB. Micșorează fotografia sau scurtează lista de contacte și încearcă din nou.";
+}
+
+async function sceneLightHtml(element, draft, locale) {
+  const html = await Wx(element, draft, locale);
+  if (/data:application\/pdf[;,]|<a\s+data-share-pdf\b/i.test(html)) throw Error("unexpected PDF");
+  const file = text => new Blob([text], { type: "text/html;charset=utf-8" });
+  const original = file(html);
+  if (original.size <= SCENE_HTML_LIMIT) return original;
+
+  // Only re-encode if the photo actually takes the card over its limit.
+  const src = draft.photo;
+  if (!src || !/^data:image\/(jpeg|webp|png);base64,[A-Za-z0-9+/]+=*$/.test(src) ||
+      !html.includes('src="' + src + '"') || original.size - src.length >= SCENE_HTML_LIMIT)
+    throw new SceneExportLimit();
+  const image = new Image();
+  image.src = src;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new SceneExportLimit();
+  const edge = Math.max(image.naturalWidth, image.naturalHeight);
+  for (let width = Math.min(edge, 1280); width >= 1; width = Math.floor(width * 0.75)) {
+    const ratio = width / edge;
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+    for (const quality of [0.88, 0.74, 0.58]) {
+      // WebKit may return PNG for an unsupported WebP encoder. Keep alpha
+      // for PNG/WebP on that path; JPEG sources are already opaque.
+      const type = src.startsWith("data:image/jpeg;") ? "image/jpeg" : "image/webp";
+      const encoded = canvas.toDataURL(type, quality);
+      if (!encoded.startsWith("data:image/")) throw new SceneExportLimit();
+      const result = file(html.replace('src="' + src + '"', 'src="' + encoded + '"'));
+      if (result.size <= SCENE_HTML_LIMIT) return result;
+      if (encoded.startsWith("data:image/png;")) break;
+    }
+    if (width <= 320) break;
+  }
+  throw new SceneExportLimit();
+}
+
 // The same copy is used on direct entry, step navigation and language changes.
 function editorCopy(locale, step, hasPhoto) {
   const ru = locale === "ru";
@@ -151,13 +202,13 @@ function editorCopy(locale, step, hasPhoto) {
     {title:"Ваш портрет", hint:"Без фото покажем первую букву имени.", action:hasPhoto?"Выбрать стиль":"Продолжить без фото"},
     {title:"Стиль и контакты", hint:"Выберите фон и добавьте контакты.", action:"Посмотреть визитку"},
     {title:"Визитка готова", hint:"Сохраните визитку на устройстве.",
-      download:"В HTML можно менять QR-код и открывать ссылки. PDF удобно отправить в чате."}
+      download:"В HTML сохраняются анимация и QR-коды. PDF можно скачать отдельно."}
   ] : [
     {title:"Cum te prezentăm?", hint:"Așa va apărea numele tău pe cartea de vizită.", action:"Alege fotografia"},
     {title:"Portretul tău", hint:"Fără fotografie, afișăm inițiala numelui.", action:hasPhoto?"Alege stilul":"Continuă fără fotografie"},
     {title:"Stil și contacte", hint:"Alege fundalul și adaugă datele de contact.", action:"Vezi cartea de vizită"},
     {title:"Cartea ta de vizită e gata", hint:"Salvează cartea de vizită pe dispozitiv.",
-      download:"În HTML poți schimba codul QR și deschide linkuri. Poți trimite PDF-ul direct în chat."}
+      download:"Fișierul HTML păstrează animația și codurile QR. Poți descărca PDF-ul separat."}
   ])[step];
 }
 

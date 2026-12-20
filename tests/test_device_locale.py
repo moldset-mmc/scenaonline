@@ -7,13 +7,19 @@ from scena_web.platform import document
 
 
 class DeviceLocaleTests(unittest.TestCase):
-    def test_export_and_import_carry_the_pdf_language(self):
+    def test_export_is_compact_and_import_remains_backward_compatible(self):
         for locale in ("ro", "ru"):
             with self.subTest(locale=locale):
                 editor = document(locale, home=True).decode()
                 viewer = document(locale).decode()
-                self.assertIn("scenaRememberDevice(draft, dataUrl, locale)", editor)
-                self.assertIn("draft: portableDraft, pdfLocale: locale", editor)
+                writer = editor[editor.index("async function scenaAttachShare("):editor.index("const SCENA_DEVICE_KEY =")]
+                self.assertNotIn("scenaCardPdf(", writer)
+                self.assertNotIn("data-share-pdf", writer)
+                self.assertIn("draft: portableDraft", writer)
+                self.assertIn('U==="pdf"?await scenaCardPdf(r,l):await sceneLightHtml(je.current,r,l)', editor)
+                self.assertIn("const SCENE_HTML_LIMIT = 300000;", editor)
+                self.assertNotIn("sceneLightHtml(", viewer)
+                self.assertIn("scenaRememberDevice(draft, dataUrl, locale)", viewer)
                 self.assertIn("pdfLocale: backup.pdfLocale", viewer)
                 self.assertIn("scenaRememberDevice(card.draft, card.pdf, card.pdfLocale)", viewer)
 
