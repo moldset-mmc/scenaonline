@@ -27,10 +27,39 @@
   .brand .live{color:var(--ink-soft);font-weight:400;letter-spacing:.06em;text-transform:none}
   .brand .lang{margin-left:auto;font-size:12px;letter-spacing:.1em;color:var(--ink-soft)}
 
-  .photo{position:relative;margin:20px 0 22px;border-radius:4px;overflow:hidden;background:var(--cream-2)}
-  .photo img{display:block;width:100%;height:auto}
-  .photo .hint{position:absolute;left:12px;bottom:12px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;
-    color:#fff;background:rgba(43,36,29,.55);padding:5px 9px;border-radius:999px;backdrop-filter:blur(4px)}
+  .photo{position:relative;margin:20px 0 22px;container-type:inline-size}
+  .photo button{appearance:none;font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+  .photo button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+  .photo .flip{display:block;position:relative;width:100%;padding:0;border:0;background:none;
+    perspective:1500px;-webkit-tap-highlight-color:transparent;text-align:left}
+  .flip-inner{display:block;position:relative;transform:rotateY(0deg);transform-style:preserve-3d;
+    transition:transform .76s cubic-bezier(.22,.75,.18,1)}
+  .flip[aria-pressed="true"] .flip-inner{transform:rotateY(180deg)}
+  .flip-face{display:block;position:relative;border-radius:4px;overflow:hidden;background:var(--cream-2);
+    -webkit-backface-visibility:hidden;backface-visibility:hidden;transform:translateZ(1px)}
+  .flip-face img{display:block;width:100%;height:auto;transition:transform .5s ease}
+  .photo.is-zoomed img{transform:scale(1.6)}
+  .flip-back{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;
+    padding:16% 10% 14%;background:linear-gradient(145deg,#fffaf1,#ecdcc4);text-align:center;
+    box-shadow:inset 0 0 0 1px var(--line);transform:rotateY(180deg) translateZ(1px)}
+  .flip-back .name{font:normal 30px/1.1 Georgia,serif;font-size:8.4cqw}
+  .flip-back .place{font-size:11px;font-size:3.1cqw;letter-spacing:.12em;text-transform:uppercase;
+    color:var(--ink-soft);margin:3% 0 8%}
+  .flip-back .quote{font:normal 16px/1.52 Georgia,serif;font-size:5.1cqw}
+  .flip-back .sign{font:italic 22px/1.2 Georgia,serif;font-size:6.8cqw;margin-top:6%}
+  .photo .hint,.photo .fx,.photo .zoom{position:absolute;color:white;background:rgba(43,36,29,.78);
+    border:none;border-radius:999px}
+  .photo .hint{left:12px;bottom:12px;font-size:11px;letter-spacing:.1em;text-transform:uppercase;padding:7px 12px}
+  .photo .fx,.photo .zoom{top:10px;min-width:44px;height:44px;padding:0 12px;font-size:13px;line-height:1}
+  .photo .fx{right:10px}
+  .photo .fx[aria-pressed="true"]{color:var(--ink);background:var(--white)}
+  .photo .fx[aria-pressed="false"]{text-decoration:line-through}
+  .photo .zoom{left:10px}
+  .photo[data-motion="off"] .flip-inner,.photo[data-motion="off"] img{transition:none}
+  @media(max-width:365px){
+    .card .brand{font-size:11px;gap:5px;letter-spacing:.06em}
+    .card .brand .mark,.card .brand .lang{font-size:10px;letter-spacing:.02em}
+  }
 
   h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:34px;line-height:1.1;margin:0 0 4px;letter-spacing:-.01em}
   .profession{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-soft);margin:0 0 18px}
@@ -84,8 +113,23 @@
   </div>
 
   <figure class="photo" id="photo">
-    <img src="sofi-portrait.jpg" alt="София Леру — портрет" width="627" height="844">
-    <span class="hint">Коснитесь фото</span>
+    <button type="button" class="flip" aria-label="Перевернуть визитку Софии Леру" aria-pressed="false">
+      <span class="flip-inner">
+        <span class="flip-face">
+          <img src="sofi-portrait.jpg" alt="София Леру — портрет" width="627" height="844">
+          <span class="hint">Перевернуть</span>
+        </span>
+        <span class="flip-face flip-back" aria-hidden="true">
+          <span class="name">София Леру</span>
+          <span class="place">Model &amp; Makeup Artist · Кишинёв</span>
+          <span class="quote">Я София. Создаю макияж, в котором хочется быть собой, и образы, которые интересно рассматривать. Моя студия — место для красоты, съёмок и новых идей.</span>
+          <span class="sign">София</span>
+          <span class="hint">К портрету</span>
+        </span>
+      </span>
+    </button>
+    <button type="button" class="zoom" aria-pressed="false">Увеличить</button>
+    <button type="button" class="fx" aria-label="Объёмный переворот" aria-pressed="true">3D</button>
   </figure>
 
   <h1>София Леру</h1>
@@ -136,12 +180,31 @@
 </div>
 
 <script>
-  // «Коснитесь фото» — та же идея, что на живых карточках: фото переворачивается/увеличивается.
-  document.getElementById('photo').addEventListener('click', () => {
-    const img = document.querySelector('#photo img');
-    img.style.transition = 'transform .5s ease';
-    img.style.transform = img.style.transform === 'scale(1.6)' ? 'scale(1)' : 'scale(1.6)';
-    document.querySelector('#photo .hint').style.opacity = '.35';
+  const photo = document.getElementById('photo');
+  const turn = photo.querySelector('.flip');
+  const zoom = photo.querySelector('.zoom');
+  const fx = photo.querySelector('.fx');
+  const motionKey = 'scena:sofileroux:motion:v1';
+  function setMotion(enabled) {
+    photo.dataset.motion = enabled ? 'on' : 'off';
+    fx.setAttribute('aria-pressed', String(enabled));
+  }
+  try { setMotion(localStorage.getItem(motionKey) !== 'off'); }
+  catch { setMotion(true); }
+  fx.addEventListener('click', () => {
+    setMotion(photo.dataset.motion !== 'on');
+    try { localStorage.setItem(motionKey, photo.dataset.motion); } catch {}
+  });
+  turn.addEventListener('click', () => {
+    const back = turn.getAttribute('aria-pressed') !== 'true';
+    turn.setAttribute('aria-pressed', String(back));
+    turn.setAttribute('aria-label', back ? 'Вернуться к портрету Софии Леру' : 'Перевернуть визитку Софии Леру');
+    zoom.hidden = back;
+  });
+  zoom.addEventListener('click', () => {
+    const enlarged = photo.classList.toggle('is-zoomed');
+    zoom.setAttribute('aria-pressed', String(enlarged));
+    zoom.textContent = enlarged ? 'Уменьшить' : 'Увеличить';
   });
 </script>
 </body>
