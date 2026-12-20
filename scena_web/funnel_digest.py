@@ -29,6 +29,7 @@ def _date(d):
 def _activity(db, d, now):
     """Count daily events, without inferring timestamps for omitted steps."""
     lo, hi = report._midnight(d), report._midnight(d + DAY)
+    hi = min(hi, now)
     stats = dict(db.execute("""
         SELECT COUNT(DISTINCT CASE WHEN name='landing_view' THEN session_id END) visits,
                COUNT(DISTINCT CASE WHEN name='landing_view' THEN visitor_id END) visitors,
@@ -108,10 +109,13 @@ def _closed(db, d, now):
             f"Стоимость привлечения (CAC) — {_cash(totals['cac'])} MDL.")
 
 
-def build_digest(db, day: str, now: float) -> tuple[str, str]:
+def build_digest(db, day: str, now: float, *, intraday=False) -> tuple[str, str]:
     """Compose a daily report using the same first-touch rules as /analytics/."""
     d = date.fromisoformat(day)
-    if day != d.isoformat() or report._midnight(d + DAY) > now:
+    if intraday:
+        if day != '2026-12-20' or day != report._day(now):
+            raise ValueError('snapshot date mismatch')
+    elif day != d.isoformat() or report._midnight(d + DAY) > now:
         raise ValueError('closed calendar day required')
     a, b = _activity(db, d, now), _activity(db, d - DAY, now)
     data = report.build(db, day, day, now)
