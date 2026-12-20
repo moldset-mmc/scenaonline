@@ -17,6 +17,7 @@ ORIGIN = 'https://scena.life'
 STUDIO_IMAGE = '/mb-studio-f40156e564208ea25ca9.webp'
 SHARE_IMAGE = '/newcard/assets/scena-share.f3ec53ef651547c2.jpg'
 ROOT = Path(__file__).resolve().parents[1] / 'public' / 'platform' / 'index.html'
+MMC_PATHS = ('/mmc', '/mmc/')
 INDEX = 'index, follow, max-image-preview:large'
 NOINDEX = 'noindex, follow'
 PAGES = {'/': 'ro', '/ru/': 'ru'}
@@ -34,7 +35,7 @@ class PlatformReadMatcher(Matcher):
         query = dict(parse_qsl(request.query, keep_blank_values=True))
         if request.path == '/' and (query.get('page', 'scene') != 'scene' or query.get('admin') == '1'):
             return None
-        if request.path in ('/my-card/', '/my-card/sw.js', STUDIO_IMAGE):
+        if request.path in MMC_PATHS or request.path in ('/my-card/', '/my-card/sw.js', STUDIO_IMAGE):
             return {}
         if request.path in ('/', '/robots.txt', '/sitemap.xml', '/llms.txt') or re.fullmatch(r'/(ro|ru|en)(/newcard)?/?', request.path):
             return {}
@@ -132,6 +133,17 @@ class PlatformDocument(RequestHandler):
         self.set_header('Cache-Control', 'public, max-age=0, must-revalidate')
         self.set_header('X-Robots-Tag', NOINDEX)
         query = dict(parse_qsl(self.request.query, keep_blank_values=True))
+        if path in MMC_PATHS:
+            self.set_header('Content-Type', 'text/html; charset=utf-8')
+            self.set_header('Cache-Control', 'no-store')
+            self.set_header('Vercel-CDN-Cache-Control', 'no-store')
+            self.set_header('Content-Security-Policy', (
+                "default-src 'none'; img-src data: blob:; font-src data:; "
+                "style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+                "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+            ))
+            self.finish((ROOT.parents[1] / 'tenants' / 'mmc' / 'index.html').read_bytes())
+            return
         if path == STUDIO_IMAGE:
             # Constant file, content-addressed and served only on platform hosts.
             self.set_header('Content-Type', 'image/webp')
