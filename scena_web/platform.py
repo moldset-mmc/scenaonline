@@ -15,13 +15,14 @@ from tornado.web import RequestHandler
 
 ORIGIN = 'https://scena.life'
 STUDIO_IMAGE = '/mb-studio-f40156e564208ea25ca9.webp'
+SHARE_IMAGE = '/newcard/assets/scena-share.f3ec53ef651547c2.jpg'
 ROOT = Path(__file__).resolve().parents[1] / 'public' / 'platform' / 'index.html'
 INDEX = 'index, follow, max-image-preview:large'
 NOINDEX = 'noindex, follow'
 PAGES = {'/': 'ro', '/ru/': 'ru'}
 DESCRIPTIONS = {
     'ro': 'SCENA.LIFE — un spațiu pentru frumusețe, conexiuni și afacerea ta. Descoperă platforma și creează gratuit Scena mea — image card personală, fără înregistrare.',
-    'ru': 'SCENA.LIFE — пространство для образа, знакомств и дела. Познакомьтесь с платформой и создайте свою личную image card бесплатно, без регистрации.',
+    'ru': 'SCENA.LIFE — пространство красоты, знакомств и своего дела. Познакомьтесь с платформой и создайте «Мою сцену» — личную image card бесплатно, без регистрации.',
 }
 
 
@@ -79,10 +80,24 @@ def document(locale, *, home=False):
     markup = replace_once(markup, 'value:{locale:a,setLocale:t,t:(l,u)=>ot(a,l,u)}',
         'value:{locale:a,setLocale:l=>window.location.assign(l==="ru"?"/ru/":"/"),t:(l,u)=>ot(a,l,u)}')
     from .card_motion import apply_card_motion
+    from .device_locale import render_device_locale
     markup = apply_card_motion(markup, replace_once)
+    markup = render_device_locale(markup, replace_once)
     if home:
         from .home_polish import render_home
         from .anketa import render_editor
+        from .anketa_contacts import render_contacts
+        # The same content-addressed cover as /newcard. Never include a user's portrait.
+        cover = ORIGIN + SHARE_IMAGE
+        markup = markup.replace('</head>', (
+            f'<meta property="og:image" content="{cover}">'
+            '<meta property="og:image:type" content="image/jpeg">'
+            '<meta property="og:image:width" content="1200">'
+            '<meta property="og:image:height" content="630">'
+            '<meta property="og:image:alt" content="SCENA.LIFE">'
+            f'<meta name="twitter:image" content="{cover}">'
+            '<meta name="twitter:image:alt" content="SCENA.LIFE"></head>'
+        ), 1)
         # Permit only the public studio portrait in addition to inline images.
         markup = replace_once(markup, 'img-src data: blob:;', f'img-src data: blob: {ORIGIN}{STUDIO_IMAGE};')
         home_markup = render_home(markup, locale, DESCRIPTIONS[locale], replace_once, STUDIO_IMAGE)
@@ -90,6 +105,7 @@ def document(locale, *, home=False):
         from .anketa_state import render_state
         editor = render_editor(home_markup, replace_once)
         editor = render_state(editor, replace_once)
+        editor = render_contacts(editor, replace_once)
         return compact_editor(editor, replace_once).encode("utf-8")
 
     # Keep the device viewer separate from public homepage content.

@@ -13,6 +13,7 @@ import os
 import re
 import sqlite3
 import time
+from urllib.parse import unquote, urlsplit
 import uuid
 import warnings
 
@@ -23,6 +24,7 @@ from tornado.web import HTTPError, RequestHandler
 MAX_PHOTO = 4 * 1024 * 1024
 TTL = 30 * 86400
 TELEGRAM_TIMEOUT = 12
+TELEGRAM_LIMIT = 4096
 ERROR_CODES = {
     400: 'invalid_form', 403: 'forbidden', 404: 'not_found', 409: 'conflict',
     410: 'expired', 413: 'photo_too_large', 429: 'rate_limited', 503: 'unavailable',
@@ -43,6 +45,14 @@ ARRAYS = {
 LENGTHS = {'name': 70, 'brand': 80, 'city': 80, 'services': 450, 'inspiration': 200,
            'about': 220, 'domain': 120, 'accountEmail': 160, 'contact': 160, 'notes': 250}
 EMAIL = r'[^\s@]+@[^\s@]+\.[^\s@]+'
+FULL_FIELDS = set(LENGTHS) | set(ENUMS) | set(ARRAYS) | {'consent'}
+CARD_FIELDS = {'name', 'specialty', 'city', 'features', 'languages', 'style',
+               'about', 'notes', 'contact', 'consent', 'cardContacts'}
+CONTACT_HOSTS = {
+    'Instagram': {'instagram.com', 'www.instagram.com'},
+    'Telegram': {'t.me', 'telegram.me'},
+    'WhatsApp': {'wa.me', 'api.whatsapp.com', 'chat.whatsapp.com'},
+}
 SCHEMA = [
     '''CREATE TABLE IF NOT EXISTS intake (
        id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL, answers TEXT NOT NULL, manifest TEXT NOT NULL,
@@ -70,6 +80,42 @@ def canonical(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
 
 
+def _card_href(kind, href):
+    """Validate the normalized destination produced by the card, without visiting it."""
+    if not 1 <= len(href) <= 512 or not href.isascii() or re.search(r'[\x00-\x20\x7f<>"\\]', href):
+        return False
+    if kind == 'Телефон':
+        return bool(re.fullmatch(r'tel:\+?[0-9]{7,15}', href))
+    if kind == 'Email':
+        if not href.startswith('mailto:'):
+            return False
+        address = unquote(href[7:])
+        return (len(address) <= 160 and not re.search(r'[\x00-\x1f\x7f<>"?&#]', address)
+                and bool(re.fullmatch(EMAIL, address)))
+    if kind not in CONTACT_HOSTS and kind not in ('Website', 'Link'):
+        return False
+    try:
+        url = urlsplit(href)
+        # urlsplit defers format and range checks until the port is accessed.
+        _ = url.port
+    except ValueError:
+        return False
+    if url.scheme != 'https' or url.username is not None or not url.hostname or '.' not in url.hostname:
+        return False
+    return kind not in CONTACT_HOSTS or (url.hostname in CONTACT_HOSTS[kind] and url.path not in ('', '/'))
+
+
+def _validate_card_contacts(contacts):
+    if not isinstance(contacts, list) or len(contacts) > 8:
+        fail(400, 'Проверьте список контактов визитки.')
+    for item in contacts:
+        if (not isinstance(item, dict) or set(item) != {'type', 'label', 'href'}
+                or not all(isinstance(v, str) for v in item.values())
+                or len(item['label']) > 24 or re.search(r'[\x00-\x1f\x7f\ud800-\udfff]', item['label'])
+                or not _card_href(item['type'], item['href'])):
+            fail(400, 'Проверьте контакты визитки.')
+
+
 def validate(payload):
     if not isinstance(payload, dict) or set(payload) != {'id', 'answers', 'photos', 'website'}:
         fail(400, 'Проверьте анкету.')
@@ -80,18 +126,22 @@ def validate(payload):
     if payload['id'] != identifier or payload['website'] != '':
         fail(400, 'Проверьте анкету.')
     answers = payload['answers']
-    if not isinstance(answers, dict) or set(answers) != set(LENGTHS) | set(ENUMS) | set(ARRAYS) | {'consent'}:
+    if not isinstance(answers, dict) or set(answers) not in (FULL_FIELDS, CARD_FIELDS):
         fail(400, 'Проверьте поля анкеты.')
     a = dict(answers)
+    if 'cardContacts' in a:
+        _validate_card_contacts(a['cardContacts'])
     for key, limit in LENGTHS.items():
+        if key not in a:
+            continue
         code = 'invalid_contact' if key == 'contact' else 'invalid_form'
         if not isinstance(a[key], str) or len(a[key].strip()) > limit:
             fail(400, 'Слишком длинное или некорректное поле.', code)
         a[key] = a[key].strip()
-        if any(ord(c) < 32 and c not in '\n\r\t' for c in a[key]):
+        if any((ord(c) < 32 and c not in '\n\r\t') or 0xD800 <= ord(c) <= 0xDFFF for c in a[key]):
             fail(400, 'Некорректные символы в анкете.', code)
     for key, options in ENUMS.items():
-        if a[key] not in options:
+        if key in a and a[key] not in options:
             fail(400, 'Выберите вариант в анкете.')
     for key, options in ARRAYS.items():
         values = a[key]
@@ -101,7 +151,7 @@ def validate(payload):
             fail(400, 'Варианты не должны повторяться.')
     if len(a['name']) < 2 or a['consent'] is not True:
         fail(400, 'Укажите имя и подтвердите согласие.')
-    if a['accountEmail'] and not re.fullmatch(EMAIL, a['accountEmail']):
+    if a.get('accountEmail') and not re.fullmatch(EMAIL, a['accountEmail']):
         fail(400, 'Проверьте email.')
     contact = a['contact']
     phone = (len(contact) <= 30 and re.fullmatch(r'\+?[0-9 ()-]+', contact)
@@ -267,22 +317,62 @@ def receipt(row):
     return result
 
 
+def _telegram_units(text):
+    return len(text.encode('utf-16-le')) // 2
+
+
+def _card_notification(lines, contacts):
+    """Keep intact links in card order. The full record remains in intake.answers."""
+    total = len(contacts)
+    entries = [f"{i}. {entry['label'] or entry['type']} — {entry['href']}"
+               for i, entry in enumerate(contacts, 1)]
+    block = ['', f'Контакты визитки ({total})', *entries] if entries else []
+    text = '\n'.join([*lines, *block])
+    if _telegram_units(text) <= TELEGRAM_LIMIT:
+        return text
+
+    # When labels would push out an address, favor complete destinations.
+    entries = [f"{i}. {entry['href']}" for i, entry in enumerate(contacts, 1)]
+    while entries:
+        block = [f'Контакты визитки ({total})', *entries, 'Список с подписями в базе по номеру заявки.']
+        if len(entries) < total:
+            block.append(f'Не поместилось контактов: {total - len(entries)}.')
+        text = '\n'.join([*lines, '', *block])
+        if _telegram_units(text) <= TELEGRAM_LIMIT:
+            return text
+        # Drop longest entries first to fit the largest number of complete
+        # addresses. On ties prefer earlier entries, especially the primary.
+        entries.pop(max(range(len(entries)), key=lambda i: (_telegram_units(entries[i]), i)))
+    fail(400, 'Текст слишком длинный для Telegram. Сократите описание.')
+
+
 def telegram_text(row, store):
     a = json.loads(row['answers'])
     v = lambda key: a[key] or '—'
     gallery = f"{store.config.origin}/newcard/photos/{row['id']}#{store.token('gallery', row)}"
+    header = ['НОВАЯ АНКЕТА · SCENA.LIFE', f"№ {row['id']}", '', f"{a['name']} · {a['specialty']}"]
+    request = [
+        f"Город: {v('city')}", f"Контакт: {a['contact']}", '',
+        f"Нужно: {', '.join(a['features'])}", f"Языки: {', '.join(a['languages'])}",
+    ]
+    footer = [
+        f"Комментарий: {v('notes')}", '',
+        f'Фотографии · закрытая ссылка на 30 дней:\n{gallery}' if json.loads(row['manifest']) else 'Фотографии: не приложены',
+        'Согласие на передачу анкеты и материалов: получено.',
+    ]
+    if 'cardContacts' in a:
+        return _card_notification([
+            *header, *request, f"Стиль: {a['style']}", f"О себе: {v('about')}",
+            'Сроки и технические условия в этой форме не уточняли.', *footer,
+        ], a['cardContacts'])
     text = '\n'.join([
-        'НОВАЯ АНКЕТА · SCENA.LIFE', f"№ {row['id']}", '', f"{a['name']} · {a['specialty']}",
-        f"Бренд: {v('brand')}", f"Город: {v('city')}", f"Контакт: {a['contact']}", '',
-        f"Нужно: {', '.join(a['features'])}", f"Языки: {', '.join(a['languages'])}", f"Запись: {a['booking']}",
+        *header, f"Бренд: {v('brand')}", *request, f"Запись: {a['booking']}",
         f"Услуги и цены:\n{v('services')}", '', f"Стиль: {a['style']}", f"Примеры: {v('inspiration')}",
         f"О себе: {v('about')}", '', f"Домен: {a['domainStatus']} · {v('domain')}",
         f"GitHub: {a['github']}", f"Vercel: {a['vercel']}", f"Email для аккаунтов: {v('accountEmail')}",
-        f"Сроки: {a['timing']}", f"Комментарий: {v('notes')}", '',
-        f'Фотографии · закрытая ссылка на 30 дней:\n{gallery}' if json.loads(row['manifest']) else 'Фотографии: не приложены',
-        'Согласие на передачу анкеты и материалов: получено.',
+        f"Сроки: {a['timing']}", *footer,
     ])
-    if len(text.encode('utf-16-le')) // 2 > 4096:
+    if _telegram_units(text) > TELEGRAM_LIMIT:
         fail(400, 'Текст слишком длинный для Telegram. Сократите описание.')
     return text
 

@@ -5,7 +5,7 @@ Its shared stylesheet is also embedded in the HTML saved by the user.
 """
 _STYLE = """
 .personal-card[data-turn]{perspective:1500px}
-.personal-card[data-turn] .personal-card-front{transform:translateZ(1px)}
+.personal-card[data-turn=full] .personal-card-front{transform:translateZ(1px)}
 .personal-card[data-turn=full] .personal-card-flipper{
   transform-style:preserve-3d;
   transition:transform .76s cubic-bezier(.22,.75,.18,1)!important
@@ -13,9 +13,13 @@ _STYLE = """
 .personal-card[data-turn=reduced] .personal-card-flipper{
   transition:none!important;transform:none;transform-style:flat
 }
-.personal-card[data-turn=reduced] .personal-card-back{transform:none}
+/* A flat turn swaps visibility. Give both faces their own stacking context
+   at the same depth so that the visible controls receive pointer events. */
+.personal-card[data-turn=reduced] :is(.personal-card-front,.personal-card-back){
+  transform:translateZ(0);-webkit-backface-visibility:visible;backface-visibility:visible
+}
 .personal-card[data-turn=reduced] :is(.personal-card-front,.personal-card-back)[aria-hidden=true]{
-  visibility:hidden
+  visibility:hidden;pointer-events:none
 }
 .personal-card[data-turn] .personal-card-front .personal-card-top{gap:6px}
 .personal-card .personal-card-top .turn-switch{
@@ -50,7 +54,7 @@ Qa.useEffect(()=>{
 },[]);
 const turnButton=A && !a && Qa.createElement("button",{
   type:"button",className:"turn-switch","data-card-action":"turn-mode",
-  "aria-label":s==="ru"?"Объёмный переворот":"Rotire 3D",
+  "aria-label":s==="ru"?"3D-переворот":"Rotire 3D",
   "aria-pressed":turnOn,
   onClick:()=>{
     const on=!turnOn;

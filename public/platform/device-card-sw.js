@@ -8,7 +8,12 @@ function shellRequest(request) {
 }
 async function refresh(request, cache) {
   const response = await fetch(request);
-  if (!response.ok || !(await response.clone().text()).includes('name="scena-device-shell"')) throw Error("No shell");
+  if (!response.ok) throw Error("No shell");
+  const locale = new URL(request.url).searchParams.get("lang") === "ru" ? "ru" : "ro";
+  const html = await response.clone().text();
+  if (!html.includes('name="scena-device-shell"') || !html.includes(`<html lang="${locale}">`)) {
+    throw Error("No localized shell");
+  }
   await cache.put(request, response.clone());
   return response;
 }

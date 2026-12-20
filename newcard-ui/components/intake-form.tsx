@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { answerSchema, Answers, blankAnswers, features, languages, MAX_PHOTOS, MAX_PHOTO_BYTES, readiness, specialties, styles } from "@/lib/intake";
 const steps = ["Знакомство", "Ваш сайт", "Услуги", "Стиль и фото", "Домен и аккаунты", "Связь и отправка"];
 const headings = ["Начнём с вас.", "Что будет на вашей сцене?", "Красота — ваша работа.", "Покажите свой стиль.", "Ваше место в интернете.", "Осталось познакомиться."];
-const descriptions = ["Расскажите немного о себе. Мы соберём сайт, в котором узнают именно вас.", "Выберите, что нужно вашему бизнесу. Остальное можно добавить позже.", "Расскажите, на что к вам приходят. Детальный прайс можно подготовить позже.", "Пара ориентиров поможет почувствовать вас. Идеально подготовленные материалы не нужны.", "Если пока ничего нет — всё настроим вместе. Здесь нужны только общие сведения.", "Оставьте контакт, и мы обсудим запуск. По кнопке анкета сразу уйдёт в SCENA.LIVE."];
+const descriptions = ["Расскажите немного о себе. Мы соберём сайт, в котором узнают именно вас.", "Выберите, что нужно вашему бизнесу. Остальное можно добавить позже.", "Расскажите, на что к вам приходят. Детальный прайс можно подготовить позже.", "Пара ориентиров поможет почувствовать вас. Идеально подготовленные материалы не нужны.", "Если пока ничего нет — всё настроим вместе. Здесь нужны только общие сведения.", "Оставьте контакт, и мы обсудим запуск. По кнопке анкета сразу уйдёт в SCENA.LIFE."];
 const fieldSteps: Record<string,number> = {name:0,specialty:0,brand:0,city:0,features:1,languages:1,services:2,booking:2,style:3,about:3,inspiration:3,domainStatus:4,domain:4,github:4,vercel:4,accountEmail:4,contact:5,timing:5,notes:5,consent:5};
 type Photo = {file:File;url:string;key:string};
 function clientId(){
@@ -28,7 +28,7 @@ export default function IntakeForm({previewOnly=false,onBack}:{previewOnly?:bool
   const [notice,setNotice]=useState("");
   const [restored,setRestored]=useState(false);
   const [loaded,setLoaded]=useState(false);
-  const [receipt,setReceipt]=useState<{id:string;delivered:boolean}|null>(null);
+  const [receipt,setReceipt]=useState<{id:string;delivered:boolean;hasPhotos:boolean}|null>(null);
   const [deliveryReady,setDeliveryReady]=useState<boolean|null>(null);
   const [website,setWebsite]=useState("");
   const id=useRef("");
@@ -94,10 +94,10 @@ export default function IntakeForm({previewOnly=false,onBack}:{previewOnly?:bool
     if(busy||!validate(false))return;if(deliveryReady!==true){setNotice("Приём заявок ещё не подключён.");return;}setBusy(true);setNotice("");id.current||=clientId();
     try{const {consent:_,...answers}=a;localStorage.setItem(DRAFT_KEY,JSON.stringify({answers,step,submissionId:id.current}));}catch{}
     try{
-      type Result={stored?:boolean;delivered?:boolean;error?:string;uploadToken?:string};
+      type Result={stored?:boolean;delivered?:boolean;messageId?:number;uploaded?:boolean;error?:string;uploadToken?:string};
       const request=async(url:string,options:RequestInit)=>{
         const res=await fetch(url,options);const result=await res.json() as Result;
-        if(!res.ok){if(res.status===409&&url.endsWith("/start"))id.current="";throw new Error(result.error||"Не удалось отправить. Повторите попытку.");}
+        if(!res.ok){if((res.status===409||res.status===410)&&url.endsWith("/start"))id.current="";throw new Error(result.error||"Не удалось отправить. Повторите попытку.");}
         return result;
       };
       const manifest=[];
@@ -106,18 +106,27 @@ export default function IntakeForm({previewOnly=false,onBack}:{previewOnly?:bool
         manifest.push({sha256:Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join(""),bytes:p.file.size,type:p.file.type});
       }
       let data=await request("/api/intake/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:id.current,answers:a,website,photos:manifest})});
-      if(!data.stored){
-        if(!data.uploadToken)throw new Error("Сервер не подтвердил начало отправки.");
+      if(data.stored===false){
+        if(typeof data.uploadToken!=="string"||!data.uploadToken)throw new Error("Сервер не подтвердил начало отправки.");
         const authorization=`Bearer ${data.uploadToken}`;
         for(let i=0;i<photos.length;i++){
           setNotice(`Загружаем фотографии: ${i+1} из ${photos.length}…`);
-          await request(`/api/intake/${id.current}/photos/${i}`,{method:"PUT",headers:{Authorization:authorization,"Content-Type":photos[i].file.type},body:photos[i].file});
+          const upload=await request(`/api/intake/${id.current}/photos/${i}`,{method:"PUT",headers:{Authorization:authorization,"Content-Type":photos[i].file.type},body:photos[i].file});
+          if(upload.uploaded!==true)throw new Error("Сервер не подтвердил загрузку фотографии. Повторите отправку.");
         }
         setNotice("Отправляем анкету…");
         data=await request(`/api/intake/${id.current}/send`,{method:"POST",headers:{Authorization:authorization},body:""});
       }
-      if(data.stored){setReceipt({id:id.current,delivered:data.delivered===true});try{localStorage.removeItem(DRAFT_KEY);}catch{}photos.forEach(p=>URL.revokeObjectURL(p.url));setPhotos([]);setNotice("");}
-      else setNotice("Нет подтверждения сохранения. Ответы и фотографии остались в форме.");
+      if(data.stored!==true){
+        setNotice("Сервер не подтвердил сохранение. Данные остались в форме.");
+        return;
+      }
+      const delivered=data.delivered===true && Number.isSafeInteger(data.messageId) && (data.messageId??0)>0;
+      setReceipt({id:id.current,delivered,hasPhotos:manifest.length>0});
+      try{localStorage.removeItem(DRAFT_KEY);}catch{}
+      photos.forEach(p=>URL.revokeObjectURL(p.url));
+      setPhotos([]);
+      setNotice("");
     }catch(error){setNotice(error instanceof Error&&error.message!=="Failed to fetch"?error.message:"Нет подтверждения от сервера. Ответы остались в форме. Проверьте интернет и повторите отправку — повторная заявка не создастся.");}finally{setBusy(false);}
   }
 
@@ -131,9 +140,13 @@ export default function IntakeForm({previewOnly=false,onBack}:{previewOnly?:bool
     })}{errors[key]&&<p className="field-error">{errors[key]}</p>}</div>;
   }
   return <div className="site-shell">
-    <header className="topbar"><a className="wordmark" href="#" onClick={e=>{e.preventDefault();if(onBack)onBack();else window.location.hash="";}} aria-label="SCENA.LIVE — начало">SCENA.LIVE<span>✳</span></a><a className="form-cover-back" href="#" onClick={e=>{if(onBack){e.preventDefault();onBack();}}}><ArrowLeft size={16}/> К визитке</a><a className="demo-link" href="https://sofileroux.scena.life/ru/" target="_blank" rel="noreferrer">Пример сайта <ArrowUpRight size={16}/></a></header>
+    <header className="topbar"><a className="wordmark" href="#" onClick={e=>{e.preventDefault();if(onBack)onBack();else window.location.hash="";}} aria-label="SCENA.LIFE — начало">SCENA.LIFE<span>✳</span></a><a className="form-cover-back" href="#" onClick={e=>{if(onBack){e.preventDefault();onBack();}}}><ArrowLeft size={16}/> К визитке</a><a className="demo-link" href="https://sofileroux.scena.life/ru/" target="_blank" rel="noreferrer">Пример сайта <ArrowUpRight size={16}/></a></header>
     <main className="workspace"><aside className="sidebar"><div className="eyebrow"><span className="small-dot"/> ВАШ НОВЫЙ САЙТ</div><h1>Ваша история.<br/><em>Ваша сцена.</em></h1><p className="intro">Первый шаг к сайту,<br/>который работает на вас.</p><nav className="step-list" aria-label="Шаги анкеты">{steps.map((s,i)=><Button type="button" variant="ghost" key={s} disabled={busy||!!receipt} aria-label={`Шаг ${i+1}: ${s}`} className={`step-link ${i===step&&!receipt?"active":""}`} aria-current={i===step?"step":undefined} onClick={()=>go(i)}><span className="step-number">{i<step||receipt?<Check size={14}/>:String(i+1).padStart(2,"0")}</span><span>{s}</span>{i===step&&!receipt&&<ArrowRight size={15}/>}</Button>)}</nav><div className="side-note"><div className="asterisk" aria-hidden="true">✳</div><p>Не нужно знать всё.<br/><strong>Нужное придумаем вместе.</strong></p></div></aside>
-    <section className="form-panel" aria-label="Анкета на создание сайта">{receipt?<div className="receipt" role="status"><div className={`receipt-symbol ${receipt.delivered?"":"pending"}`}>{receipt.delivered?<Check size={40}/>:<Send size={36}/>}</div><div className="eyebrow">{receipt.delivered?"ДОСТАВЛЕНО В SCENA.LIVE":"АНКЕТА СОХРАНЕНА"}</div><h2>{receipt.delivered?"Ваша история начинается.":"Спасибо. Всё сохранили."}</h2><p>{receipt.delivered?"Анкета и ссылка на фотографии уже отправлены в Telegram команды SCENA.LIVE. Мы свяжемся с вами по указанному контакту.":"Анкета и фотографии сохранены, но Telegram пока не подтвердил уведомление. Повторно заполнять ничего не нужно."}</p><span className="receipt-id">Номер анкеты: {receipt.id}</span><a className="receipt-link" href="https://sofileroux.scena.life/ru/" target="_blank" rel="noreferrer">Посмотреть пример сайта <ArrowUpRight size={18}/></a></div>:<>
+    <section className="form-panel" aria-label="Анкета на создание сайта">{receipt?<div className="receipt" role="status"><div className={`receipt-symbol ${receipt.delivered?"":"pending"}`}>{receipt.delivered?<Check size={40}/>:<Send size={36}/>}</div><div className="eyebrow">{receipt.delivered?"ДОСТАВЛЕНО В SCENA.LIFE":"АНКЕТА СОХРАНЕНА"}</div><h2>{receipt.delivered?"Спасибо за заявку!":"Доставка не подтверждена."}</h2>
+      {receipt.delivered
+        ? <p>{receipt.hasPhotos?"Команде SCENA.LIFE отправлены анкета и ссылка на фотографии.":"Команда SCENA.LIFE получила вашу анкету."} Мы свяжемся с вами по указанному контакту.</p>
+        : <p>{receipt.hasPhotos?"Фотографии сохранены вместе с анкетой. ":""}Повторно отправлять анкету не нужно. Если свяжетесь с нами, укажите номер ниже.</p>}
+      <span className="receipt-id">Номер анкеты: {receipt.id}</span><a className="receipt-link" href="https://sofileroux.scena.life/ru/" target="_blank" rel="noreferrer">Посмотреть пример сайта <ArrowUpRight size={18}/></a></div>:<>
       <div className="form-top"><span className="eyebrow">ДАВАЙТЕ ЗНАКОМИТЬСЯ</span><span className="step-count">{String(step+1).padStart(2,"0")} <span>/ 06</span></span></div><div className="progress-track" role="progressbar" aria-label="Шаг анкеты" aria-valuenow={step+1} aria-valuemin={1} aria-valuemax={6}><span style={{width:`${((step+1)/6)*100}%`}}/></div><div className="step-heading"><h2 ref={titleRef} tabIndex={-1}>{headings[step]}</h2><p>{descriptions[step]}</p></div>
       {restored&&<div className="draft-restored">Восстановили текст вашего черновика. Фотографии нужно добавить заново.<Button type="button" variant="ghost" onClick={()=>setRestored(false)} aria-label="Закрыть уведомление"><X size={16}/></Button></div>}
       <form onSubmit={e=>{e.preventDefault();if(step<5)next();else void submit();}} noValidate><fieldset disabled={busy} className="step-fields">
@@ -142,9 +155,9 @@ export default function IntakeForm({previewOnly=false,onBack}:{previewOnly?:bool
       {step===2&&<>{area("services","Ваши основные услуги и цены","Например: вечерний макияж — 900 MDL, 1 час.\nУкладка — 600 MDL, 45 минут.",450)}<div className="field"><span className="field-label">Как клиенту удобнее записаться?</span>{choices("booking",["Заявка на сайте","Через мессенджер","Обсудим вместе"])}</div></>}
       {step===3&&<><div className="field"><span className="field-label">Какое настроение вам ближе?</span>{choices("style",styles,false,true)}</div>{field("inspiration","Сайт или Instagram, который нравится","Ссылка, @профиль или несколько слов",200)}{area("about","Пара слов о вас","Ваш опыт, подход и то, за что вас любят клиенты",220)}<div className="field"><label htmlFor="photos">Ваши фотографии<span className="optional">необязательно</span></label><p className="field-hint">Портрет, работы, студия или логотип. До 6 файлов JPG, PNG, WebP по 4 МБ.</p><label className="upload-zone" htmlFor="photos"><ImagePlus size={27}/><span><strong>Добавить фотографии</strong><small>С телефона или компьютера</small></span><Plus size={20}/></label><Input id="photos" className="file-input" type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={e=>{addPhotos(e.target.files);e.target.value="";}}/><div className="photo-grid">{photos.map((p,i)=><div className="photo" key={p.key}><img src={p.url} alt={`Выбранная фотография ${i+1}`}/><Button type="button" size="icon" variant="secondary" aria-label={`Удалить фотографию ${i+1}`} onClick={()=>{URL.revokeObjectURL(p.url);setPhotos(prev=>prev.filter(x=>x.key!==p.key));}}><X size={16}/></Button><small>{(p.file.size/1024/1024).toFixed(1)} МБ</small></div>)}</div><p className="field-hint">Фотографии передадутся вместе с анкетой. Автоматически на сайте они не публикуются.</p></div></>}
       {step===4&&<><div className="field"><span className="field-label">Есть свой домен — адрес сайта?</span>{choices("domainStatus",readiness)}</div>{field("domain","Домен или желаемое название","Например, yourname.com",120)}<div className="account-row"><div><strong>GitHub</strong><p>Аккаунт для кода вашего сайта</p></div>{choices("github",readiness)}</div><div className="account-row"><div><strong>Vercel</strong><p>Аккаунт для размещения сайта</p></div>{choices("vercel",readiness)}</div>{field("accountEmail","Email для новых аккаунтов","Если уже определились",160,false,"email")}<div className="info-note"><LockKeyhole size={18}/><p>Пароли и ключи доступа здесь не нужны. Подключение аккаунтов обсудим лично.</p></div></>}
-      {step===5&&<>{field("contact","Как с вами связаться?","@telegram, телефон или email",160,true)}<div className="field"><span className="field-label">Когда хотели бы запустить сайт?</span>{choices("timing",["Как можно скорее","В течение месяца","Без спешки"])}</div>{area("notes","Что ещё нам стоит знать?","Пожелания, бюджет или вопрос, который хотите обсудить",250)}<div className="consent-row"><Checkbox id="consent" checked={a.consent} onCheckedChange={v=>update("consent",v===true)} aria-invalid={!!errors.consent}/><label htmlFor="consent">Согласен(-на) передать контакты, ответы и приложенные фото команде SCENA.LIVE для подготовки сайта. У меня есть разрешение на использование этих материалов.</label></div>{errors.consent&&<p className="field-error">{errors.consent}</p>}<p className="privacy-note">Анкета и фото сохранятся в закрытом хранилище. Команда получит ответы и приватную ссылку на фото в Telegram. Материалы не публикуются; удалить их можно, обратившись к специалисту, который прислал анкету.</p>{deliveryReady===false&&<p className="connection-note">Это предпросмотр. Приём заявок появится после подключения Telegram.</p>}</>}
+      {step===5&&<>{field("contact","Как с вами связаться?","@telegram, телефон или email",160,true)}<div className="field"><span className="field-label">Когда хотели бы запустить сайт?</span>{choices("timing",["Как можно скорее","В течение месяца","Без спешки"])}</div>{area("notes","Что ещё нам стоит знать?","Пожелания, бюджет или вопрос, который хотите обсудить",250)}<div className="consent-row"><Checkbox id="consent" checked={a.consent} onCheckedChange={v=>update("consent",v===true)} aria-invalid={!!errors.consent}/><label htmlFor="consent">Согласен(-на) передать контакты, ответы и приложенные фото команде SCENA.LIFE для подготовки сайта. У меня есть разрешение на использование этих материалов.</label></div>{errors.consent&&<p className="field-error">{errors.consent}</p>}<p className="privacy-note">Сохраним данные в закрытом хранилище. {photos.length?"Команде в Telegram отправим ответы и приватную ссылку на фото.":"Команде в Telegram отправим ответы."} Мы не публикуем материалы. Для удаления обратитесь к специалисту, который прислал анкету.</p>{deliveryReady===false&&<p className="connection-note">Это предпросмотр. Приём заявок появится после подключения Telegram.</p>}</>}
       <div className="honeypot" aria-hidden="true"><label htmlFor="website">Website</label><Input id="website" value={website} onChange={e=>setWebsite(e.target.value)} tabIndex={-1} autoComplete="off"/></div></fieldset>
       {notice&&<p className="notice" role="alert">{notice}</p>}<div className="form-actions"><div>{step>0&&<Button type="button" variant="ghost" disabled={busy} className="back-button" onClick={()=>go(step-1)}><ArrowLeft size={18}/>Назад</Button>}</div><Button type="submit" className="primary-button" disabled={busy||(step===5&&deliveryReady!==true)}>{busy?<><LoaderCircle className="spin" size={18}/>Сохраняем и отправляем…</>:step===5?<>Отправить анкету <Send size={18}/></>:<>Продолжить <ArrowRight size={18}/></>}</Button></div><div className="form-footnote"><LockKeyhole size={13}/><span>{step===5?"Нажатие сразу отправляет анкету. Дополнительного подтверждения нет.":"Текст черновика сохраняется только на этом устройстве."}</span><Button type="button" variant="link" disabled={busy} className="clear-draft" onClick={clearDraft}>Очистить</Button></div></form>
-    </>}</section></main><footer className="footer"><span>SCENA.LIVE — пространство вашего бренда</span><span>Сделано с вниманием к вам <span className="footer-star">✳</span></span></footer>
+    </>}</section></main><footer className="footer"><span>SCENA.LIFE — пространство вашего бренда</span><span>Сделано с вниманием к вам <span className="footer-star">✳</span></span></footer>
   </div>;
 }

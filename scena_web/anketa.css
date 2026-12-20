@@ -135,6 +135,18 @@
 #anketa .scena-contact-remove {color:var(--j-accent)}
 #anketa .scena-contact-add {background:transparent;color:var(--j-accent);border-color:var(--j-border)}
 #anketa .journey-result>.journey-secondary {margin:12px 0}
+#anketa .journey-result>.journey-text-button {
+  max-width:100%;margin-block:5px;vertical-align:middle;
+}
+#anketa .journey-result>a.journey-text-button {
+  margin-inline-end:16px;max-width:calc(100% - 16px);
+}
+#anketa .journey-online button[aria-expanded=true] {
+  color:var(--j-accent);background:var(--action-hover);
+}
+#anketa .journey-online button[aria-expanded=true] svg {transform:rotate(-90deg)}
+#anketa #journey-request :is(h4,[role=status]) {scroll-margin-top:clamp(16px,8vh,80px)}
+#anketa .journey-online button {scroll-margin-block:12px}
 #anketa .journey-project-options button {min-height:48px}
 #anketa .intake-notice {padding:16px 0;border-block:1px solid var(--j-rule);scroll-margin:20px}
 #anketa .intake-notice p {margin:0;line-height:1.5}
@@ -376,6 +388,30 @@
   #anketa .journey-actions button {font-size:1rem}
   #anketa .journey-progress {margin-bottom:16px}
   #anketa .journey-preview:has(.personal-card:not(.personal-card--compact)) {width:100%}
+}
+/* Respond to the available space in text units, including enlarged root fonts. */
+@media (max-width:859px) {
+  #anketa .journey-main {container:editor / inline-size}
+  @container editor (max-width:18rem) {
+    #anketa .journey-progress {grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+    #anketa .journey-progress strong {overflow-wrap:normal}
+    #anketa .journey-body:has(.preview-size[aria-expanded=false]) {
+      grid-template-columns:minmax(0,1fr);row-gap:16px;
+    }
+    #anketa .journey-preview:has(.preview-size[aria-expanded=false]) {
+      width:min(76%,240px);justify-self:center;
+    }
+    #anketa .preview-size[aria-expanded=false] {
+      position:static;margin:10px auto 0;max-width:100%;white-space:normal;
+    }
+    #anketa .journey-body:has(.preview-size[aria-expanded=false]) .journey-editor>.journey-heading {
+      grid-area:auto / 1;padding-bottom:0;
+    }
+    #anketa .journey-body:has(.preview-size[aria-expanded=false]) .journey-heading h2 {
+      font-size:1.3rem;
+    }
+    #anketa .journey-body:has(.preview-size[aria-expanded=false]) .journey-editor>form {margin-top:0}
+  }
 }
 @media (max-width:440px) and (max-height:720px) {
   #anketa .journey-heading h2 {font-size:1.84rem}

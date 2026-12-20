@@ -3,10 +3,17 @@
 // preserve the pending photo, current step, contact and consent even without storage.
 function changeSceneLocale(next, current, setLocale) {
   if (next === current || !["ro", "ru"].includes(next)) return;
-  const path = next === "ru" ? "/ru/" : "/";
+  // Locale is selected by the route. Never replay a stale lang or an action
+  // parameter when switching languages. Preserve campaign tags including repeats.
+  const tags = new URLSearchParams();
+  for (const [key, value] of new URLSearchParams(location.search)) {
+    if (/^(?:utm_[a-z0-9_]+|gclid|fbclid|msclkid|ttclid)$/i.test(key)) tags.append(key, value);
+  }
+  const query = tags.toString();
+  const path = (next === "ru" ? "/ru/" : "/") + (query ? "?" + query : "");
   if (location.hash !== "#anketa") return location.assign(path);
   if (location.protocol === "https:" || location.protocol === "http:") {
-    history.replaceState(history.state, "", path + location.search + "#anketa");
+    history.replaceState(history.state, "", path + "#anketa");
   }
   setLocale(next);
 }
@@ -122,7 +129,7 @@ function IntakeNotice({locale, preview, busy, retry}) {
     : busy ? text("Verificăm dacă putem primi cererea…", "Проверяем доступность отправки…")
            : intakeMessage("unavailable", locale);
   return h("div", {className: "intake-notice"},
-    h("p", {role: "status"}, status),
+    h("p", {role: "status",tabIndex:-1}, status),
     !preview && h("button", {type: "button", className: "journey-secondary", onClick: retry, disabled: busy},
       text("Verifică din nou", "Проверить ещё раз")));
 }
@@ -245,15 +252,41 @@ function requestErrorProps(message,ref,key) {
   return {"aria-invalid":invalid,"aria-describedby":invalid?"request-error":undefined};
 }
 
+function toggleRequest(button,current,goal,setGoal) {
+  // Safari does not always focus a tapped button. Keep a stable return point.
+  button.focus({preventScroll:true});
+  setGoal(current===goal ? null : goal);
+  if(current===goal) requestAnimationFrame(()=>{
+    if(document.activeElement===button) button.scrollIntoView({block:"nearest",behavior:"instant"});
+  });
+}
+
+function cardRequestLabel(locale,open) {
+  if (locale==="ru") return open ? "Скрыть форму заявки" : "Открыть форму заявки";
+  return open ? "Ascunde formularul" : "Deschide formularul";
+}
+
 function useRequestFocus(ready,contact,message,receipt) {
   const field=ga.useRef("");
   const wasUnavailable=ga.useRef(false);
-  ga.useEffect(()=>{
+  ga.useLayoutEffect(()=>{
+    const panel=document.getElementById("journey-request");
+    if (!panel) return;
     if(ready===false) wasUnavailable.current=true;
+    // A late status response must not steal focus after a user moved elsewhere.
+    const active=document.activeElement;
+    if(active && active!==document.body && !panel.contains(active) &&
+        !active.matches('[aria-controls="journey-request"]')) return;
     if(ready && wasUnavailable.current && contact.current) {
       wasUnavailable.current=false;
       focusInView(contact.current);
+      return;
     }
+    // Announce what opened without summoning the mobile keyboard on first use.
+    const heading=panel.querySelector("h4,[role=status]");
+    if (!heading) return;
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:"start",behavior:"instant"});
   },[ready,contact]);
   ga.useEffect(()=>{
     if(receipt) {

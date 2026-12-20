@@ -52,6 +52,40 @@ class NewCardTests(AsyncHTTPTestCase):
         self.assertEqual(self.fetch('/newcard', method='POST', body='test=1').code, 405)
         self.assertEqual(self.fetch('/newcard/assets/%2e%2e/%2e%2e/scena_core.py').code, 403)
 
+    def test_romanian_links_land_in_the_localized_editor_with_campaign_tags(self):
+        host = {'Host': 'scena.life'}
+        for path in ('/newcard', '/newcard/'):
+            for method in ('GET', 'HEAD'):
+                with self.subTest(path=path, method=method):
+                    response = self.fetch(
+                        path + '?lang=ro&utm_source=site%20test&gclid=abc&page=admin&admin=1',
+                        method=method, headers=host, follow_redirects=False)
+                    self.assertEqual(response.code, 302)
+                    self.assertEqual(response.headers['Location'], '/?utm_source=site+test&gclid=abc#anketa')
+                    self.assertEqual(response.headers['Cache-Control'], 'no-store')
+                    self.assertNotIn('Set-Cookie', response.headers)
+        direct = self.fetch('/newcard?lang=ro', headers=host, follow_redirects=False)
+        self.assertEqual(direct.headers['Location'], '/#anketa')
+        landing = self.fetch('/', headers=host, follow_redirects=False)
+        self.assertEqual(landing.code, 200)
+        self.assertIn(b'<html lang="ro">', landing.body)
+
+    def test_russian_card_and_private_gallery_use_the_platform_brand(self):
+        host = {'Host': 'scena.life'}
+        page = self.fetch('/newcard?lang=ru', headers=host, follow_redirects=False)
+        self.assertEqual(page.code, 200)
+        self.assertIn(b'<html lang="ru">', page.body)
+        script = re.search(rb'src="(/newcard/assets/app\.[a-f0-9]+\.js)"', page.body)
+        self.assertIsNotNone(script)
+        app = self.fetch(script.group(1).decode(), headers=host)
+        gallery = self.fetch('/newcard/photos/' + '0' * 36, headers=host)
+        for response in (page, app, gallery):
+            self.assertEqual(response.code, 200)
+            self.assertIn(b'SCENA.LIFE', response.body)
+            self.assertNotIn(b'SCENA.LIVE', response.body)
+        self.assertEqual(gallery.headers['Cache-Control'], 'no-store')
+        self.assertEqual(gallery.headers['X-Robots-Tag'], 'noindex, nofollow')
+
     def test_link_preview_has_a_public_jpeg_without_javascript_or_session(self):
         class Metadata(HTMLParser):
             def __init__(self):

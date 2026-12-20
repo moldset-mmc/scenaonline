@@ -109,10 +109,12 @@ def _editor_controls(markup, once):
     markup = span(markup, 'className:"journey-publication-note",children:u(', '})]}),(0,w.jsx)("div",{className:"journey-feedback"',
                   'className:"journey-publication-note",children:l==="ru"?"Скачивание и отправка заявки не публикуют визитку.":'
                   '"Cartea de vizită rămâne privată după descărcare sau după trimiterea cererii."')
-    # Scope the language labels to the editor. The cover has a separate switch.
-    markup = once(markup, 'function Rr(){let{locale:e,setLocale:a,t}=Ua();',
-                  'function Rr({editor=false}){let{locale:e,setLocale:a,t}=Ua();')
-    markup = once(markup, '(0,w.jsx)(Rr,{})', '(0,w.jsx)(Rr,{editor:true})')
+    # Keep the same spoken and visible pause label when its text is hidden on mobile.
+    markup = span(markup, 'className:"stage-motion scene-motion","aria-label":',
+                  ',"aria-pressed":S||D',
+                  'className:"stage-motion scene-motion","aria-label":'
+                  't(D?"Без анимации":S?"Продолжить движение":"Пауза анимации")')
+    # Retain the visible language code in both the cover and the editor.
     for lang in ('ro', 'ru'):
         marker = 'lang:"'+lang+'","aria-label":'
         # The first declaration is on the two-language switcher.
@@ -120,11 +122,28 @@ def _editor_controls(markup, once):
         end = markup.index(',"aria-pressed":e===', start)
         label = markup[start:end]
         markup = once(markup, marker+label+',"aria-pressed":e===',
-                      marker+'(editor?"'+lang.upper()+' — ":"")+'+label+',"aria-pressed":e===')
+                      marker+'"'+lang.upper()+' — "+'+label+',"aria-pressed":e===')
+    for goal in ('card', 'site', 'booking'):
+        markup = once(markup, f'onClick:()=>$(U=>U==="{goal}"?null:"{goal}")',
+                      f'onClick:event=>toggleRequest(event.currentTarget,B,"{goal}",$)')
+    markup = span(markup, 'className:"card-request",onSubmit:k,',
+                  '(0,Ae.jsxs)("div",{className:"journey-field",children:[(0,Ae.jsx)("label",{htmlFor:"request-contact"',
+                  'className:"card-request",onSubmit:k,noValidate:true,"aria-labelledby":"request-heading",children:['
+                  '(0,Ae.jsx)("h4",{id:"request-heading",tabIndex:-1,children:l==="ru"?'
+                  '(t==="card"?"Обсудим публикацию визитки":t==="site"?"Обсудим ваш сайт":"Обсудим онлайн-запись"):'
+                  '(t==="card"?"Discutăm despre publicarea cărții de vizită":t==="site"?"Discutăm despre site-ul tău":"Discutăm despre programările online")}),'
+                  '(0,Ae.jsx)("p",{children:l==="ru"?'
+                  '"Команда SCENA.LIFE получит вашу заявку, данные визитки и фото, если вы его добавили. Условия согласуем отдельно.":'
+                  '"Echipa SCENA.LIFE va primi cererea, datele de pe cartea de vizită și fotografia, dacă ai adăugat una. Stabilim condițiile împreună."}),')
+    start = markup.index('(0,Ae.jsx)("p",{className:"journey-hint"', markup.index('id:"request-contact"'))
+    end = markup.index('})]}),(0,Ae.jsxs)("label",{className:"journey-check"', start)
+    markup = once(markup, markup[start:end],
+                  '(0,Ae.jsx)("p",{className:"journey-hint",children:l==="ru"?'
+                  '"Этот контакт не появится на визитке.":"Acest contact nu va apărea pe cartea de vizită."')
     for old, new in (
         ('"Скачать визитку":"Descarcă-mi cartea de vizită"', '"Скачать визитку в HTML":"Descarcă în format HTML"'),
         ('"Скачать только PDF":"Descarcă doar PDF-ul"', '"Скачать PDF":"Descarcă PDF-ul"'),
-        ('"Хочу ссылку на всю карту":"Vreau un link către întreaga image card"', '"Открыть форму заявки":"Deschide formularul"'),
+        ('l==="ru"?"Хочу ссылку на всю карту":"Vreau un link către întreaga image card"', 'cardRequestLabel(l,B==="card")'),
         ('children:u(Db[n])', 'children:editorCopy(l,n).title'),
         ('children:u(Rb[n])', 'children:editorCopy(l,n).hint'),
         ('let{t:s}=Ua(),[n,i]=(0,so.useState)', 'let{t:s,locale:fieldLang}=Ua(),[n,i]=(0,so.useState)'),

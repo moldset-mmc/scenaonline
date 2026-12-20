@@ -1,0 +1,8 @@
+overrides:
+  "miniflare>sharp": "0.35.4"
+# The static bundle uses platform binaries from the locked optional packages.
+# These dependencies need no install hooks for the typecheck or build.
+allowBuilds:
+  esbuild: false
+  unrs-resolver: false
+  workerd: false

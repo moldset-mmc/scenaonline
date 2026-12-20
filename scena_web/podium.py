@@ -133,7 +133,7 @@ main{max-width:1180px;margin:0 auto;padding:56px 56px 24px}
 section{margin:0 0 56px}
 h2{font-family:Georgia,serif;font-weight:400;font-size:32px;margin:0 0 6px}
 .sub{color:var(--muted);font-size:15px;margin:0 0 24px}
-.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .tenant{border:1px solid #2a1d23;border-radius:14px;padding:22px;background:#150d11;
 display:flex;gap:16px;align-items:flex-start;text-decoration:none;color:inherit}
 .tenant:hover{border-color:#5a3b46;background:#1a1015}
@@ -141,11 +141,11 @@ display:flex;gap:16px;align-items:flex-start;text-decoration:none;color:inherit}
 display:grid;place-items:center;border:1px solid #33232b}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
 .thumb .mono{font-family:Georgia,serif;font-size:22px;color:#e9d3db}
-.body{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.body{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1;overflow-wrap:anywhere}
 .brand{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--pink)}
 .name{font-family:Georgia,serif;font-size:24px;line-height:1.2}
 .meta{font-size:13px;color:var(--muted)}
-.row{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:13px}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center;margin-top:10px;font-size:13px}
 .host{color:var(--accent);text-decoration:none;border-bottom:1px solid rgba(255,217,230,.4)}
 .badge{border:1px solid #4a3540;border-radius:999px;padding:3px 10px;font-size:11px;
 letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
@@ -159,8 +159,23 @@ footer{max-width:1180px;margin:0 auto;padding:0 56px 56px;color:#9d8891;font-siz
 footer a{color:#e9d3db}
 @media (max-width:900px){
 main{padding:40px 22px 16px}.hero{padding:22px 22px 48px}h1{font-size:42px;margin-top:34px}
-h2{font-size:26px}.grid{grid-template-columns:1fr}footer{padding:0 22px 40px}
+h2{font-size:26px}.grid{grid-template-columns:minmax(0,1fr)}footer{padding:0 22px 40px}
 .hero::after{font-size:150px}
+}
+@media (max-width:540px){
+nav{flex-wrap:wrap;gap:12px}
+.nav-right{width:100%;flex-wrap:wrap;justify-content:space-between;gap:6px 10px}
+.nav-right a{display:flex;align-items:center;min-height:44px}
+.nav-right .lang{padding:5px 12px;border:1px solid rgba(255,255,255,.45)}
+h1{margin-top:22px}
+.tenant{padding:16px;gap:12px}
+.thumb{width:48px;height:48px}
+.badge{letter-spacing:.07em}
+.cta{padding:20px}
+}
+@media (max-width:360px){
+.tenant{flex-direction:column}
+.body{width:100%}
 }
 """
 
@@ -205,6 +220,7 @@ def render(locale: str) -> bytes:
     alt_ro = f'{ORIGIN}/podium'
     alt_ru = f'{ORIGIN}/ru/podium'
     self_url = _page_url(locale)
+    editor_url = '/ru/#anketa' if locale == 'ru' else '/#anketa'
 
     def group(title: str, note: str, items: list[Tenant]) -> str:
         return (
@@ -239,7 +255,7 @@ def render(locale: str) -> bytes:
         + group(c['sites'], c['sites_note'], sites)
         + group(c['cards'], c['cards_note'], cards)
         + '<div class="cta"><p>' + html.escape(c['cta_line']) + '</p>'
-        '<a class="btn" href="/newcard">' + html.escape(c['cta']) + '</a></div>'
+        '<a class="btn" href="' + editor_url + '">' + html.escape(c['cta']) + '</a></div>'
         '</main>'
         '<footer>SCENA.LIFE · <a href="' + alt_ro + '">Podium</a> · '
         '<a href="' + alt_ru + '">Площадка</a></footer>'

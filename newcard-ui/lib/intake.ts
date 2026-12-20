@@ -18,7 +18,11 @@ export const answerSchema = z.object({
   services: short(450), booking: z.enum(["Заявка на сайте", "Через мессенджер", "Обсудим вместе"]), style: z.enum(styles), inspiration: short(200), about: short(220),
   domainStatus: z.enum(readiness), domain: short(120), github: z.enum(readiness), vercel: z.enum(readiness),
   accountEmail: short(160).refine(v => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), "Проверьте email"),
-  contact: short(160).min(5, "Укажите Telegram, телефон или email").refine(v => /^@[a-zA-Z0-9_]{5,32}$/.test(v) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || (/^[+\d ()-]{7,30}$/.test(v) && v.replace(/\D/g, "").length >= 7), "Введите @username, email или номер телефона"),
+  contact: short(160).min(5, "Укажите Telegram, телефон или email").refine(value => {
+    const digits = value.replace(/\D/g, "").length;
+    const phone = value.length <= 30 && /^\+?[0-9 ()-]+$/.test(value) && digits >= 7 && digits <= 15;
+    return phone || /^@[a-zA-Z0-9_]{5,32}$/.test(value) || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+  }, "Укажите @username, email или телефон из 7–15 цифр. Плюс допустим только в начале."),
   timing: z.enum(["Как можно скорее", "В течение месяца", "Без спешки"]), notes: short(250),
   consent: z.literal(true, { errorMap: () => ({ message: "Нужно согласие на передачу анкеты" }) }),
 }).strict();
