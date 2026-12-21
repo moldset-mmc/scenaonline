@@ -75,19 +75,9 @@ class Config:
 
     @classmethod
     def from_env(cls):
-        # Order matters: an explicit booking database wins, then the dedicated
-        # Turso store connected by the Vercel integration (the `tulip` resource,
-        # transferable to a client team as one unit), then the platform database.
-        database = (os.getenv('SCENA_BOOKING_TURSO_URL', '')
-                    or os.getenv('TULIP_TURSO_DATABASE_URL', '')
-                    or os.getenv('TURSO_DATABASE_URL', '')
-                    or os.getenv('SCENA_TURSO_TURSO_DATABASE_URL', '')
-                    or os.getenv('SCENA_INTAKE_TURSO_DATABASE_URL', ''))
-        auth = (os.getenv('SCENA_BOOKING_TURSO_TOKEN', '')
-                or os.getenv('TULIP_TURSO_AUTH_TOKEN', '')
-                or os.getenv('TURSO_AUTH_TOKEN', '')
-                or os.getenv('SCENA_TURSO_TURSO_AUTH_TOKEN', '')
-                or os.getenv('SCENA_INTAKE_TURSO_AUTH_TOKEN', ''))
+        # Only an explicit booking store may serve the booking API.
+        database = os.getenv('SCENA_BOOKING_TURSO_URL', '')
+        auth = os.getenv('SCENA_BOOKING_TURSO_TOKEN', '')
         return cls(
             database,
             auth,
@@ -508,19 +498,13 @@ class BookingTelegram(RequestHandler):
         self.finish({'ok': True})
 
 
-class BookingSeed(RequestHandler):
-    """Create the pilot tenant once; idempotent and key-protected."""
-
-    def post(self):
-        key = _config().key
-        if not key or self.request.headers.get('X-Booking-Key', '') != key:
-            _fail(self, 403, 'Нет доступа.')
-            return
-        seed_tulip(_store(self), _config().chat)
-        _json(self, {'ok': True})
-
-
 def booking_routes():
+    config = _config()
+    if config.database or config.auth:
+        if not (config.database.startswith('libsql://') and config.auth):
+            return []
+    elif not config.local_path or config.local_path == ':memory:':
+        return []
     return [
         (r'/api/booking/services', BookingServices),
         (r'/api/booking/slots', BookingSlots),
@@ -528,60 +512,4 @@ def booking_routes():
         (r'/api/booking/requests', BookingList),
         (r'/api/booking/status', BookingStatus),
         (r'/api/booking/telegram', BookingTelegram),
-        (r'/api/booking/seed', BookingSeed),
     ]
-
-
-# --- pilot seed -------------------------------------------------------------
-
-def seed_tulip(store, chat_id=''):
-    """Create the TULIP tenant with its four masters and four directions."""
-    masters = [
-        ('lilia', 'Лилия Котеля', 'Стилист-парикмахер · мужской мастер · имидж-дизайнер'),
-        ('svetlana', 'Светлана Вранчану', 'Мастер маникюра и педикюра'),
-        ('inga', 'Инга Галатонова', 'Мужской мастер'),
-        ('vitaliy', 'Виталий Канжа', 'Парикмахер-универсал'),
-    ]
-    services = [
-        ('muzh', 'Мужская стрижка', 60, 45000),
-        ('boroda', 'Борода и контуры', 45, 30000),
-        ('sedina', 'Камуфляж седины', 45, 35000),
-        ('zhen', 'Женская стрижка', 60, 50000),
-    ]
-    hours = [(1, 540, 1140), (2, 540, 1140), (3, 540, 1140), (4, 540, 1140), (5, 540, 1140), (6, 600, 960)]
-
-    def write(db):
-        salon_id = 'salon-tulip'
-        db.execute('''INSERT OR IGNORE INTO salon(id,slug,name,city,chat_id,timezone,adapter)
-                      VALUES(?,?,?,?,?,?,?)''',
-                   (salon_id, 'tulip', 'TULIP', 'Chișinău', chat_id, 'Europe/Chisinau', 'own'))
-        for index, (slug, name, role) in enumerate(masters):
-            master_id = f'master-{slug}'
-            db.execute('INSERT OR IGNORE INTO master(id,salon_id,name,role,sort) VALUES(?,?,?,?,?)',
-                       (master_id, salon_id, name, role, index))
-            for weekday, start, end in hours:
-                db.execute('INSERT OR IGNORE INTO workhour(master_id,weekday,start_min,end_min) VALUES(?,?,?,?)',
-                           (master_id, weekday, start, end))
-        for index, (slug, title, minutes, price) in enumerate(services):
-            service_id = f'service-{slug}'
-            db.execute('INSERT OR IGNORE INTO service(id,salon_id,title,duration_min,price_cents,sort) VALUES(?,?,?,?,?,?)',
-                       (service_id, salon_id, title, minutes, price, index))
-        links = {'muzh': ('lilia', 'inga', 'vitaliy'), 'boroda': ('lilia', 'inga'),
-                 'sedina': ('lilia',), 'zhen': ('lilia', 'vitaliy')}
-        for service_slug, master_slugs in links.items():
-            for master_slug in master_slugs:
-                db.execute('INSERT OR IGNORE INTO master_service(master_id,service_id) VALUES(?,?)',
-                           (f'master-{master_slug}', f'service-{service_slug}'))
-        return 'ok'
-
-    return store.run(write)
-
-
-if __name__ == '__main__':
-    import sys
-    config = Config.from_env()
-    if not config.local_path and not config.database:
-        config = Config(local_path='booking.db')
-    store = Store(config)
-    if len(sys.argv) > 1 and sys.argv[1] == 'seed':
-        print(seed_tulip(store, os.getenv('SCENA_INTAKE_TELEGRAM_CHAT_ID', '')))
