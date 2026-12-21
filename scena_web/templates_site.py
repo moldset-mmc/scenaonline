@@ -17,7 +17,7 @@ mimetypes.add_type('font/woff2', '.woff2')
 mimetypes.add_type('image/svg+xml', '.svg')
 
 ROOT = Path(__file__).resolve().parents[1] / 'public' / 'templates'
-TEMPLATES = {'tulip'}
+TEMPLATES: set[str] = set()
 CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
        "img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; "
        "form-action 'self'; frame-ancestors 'self'")
