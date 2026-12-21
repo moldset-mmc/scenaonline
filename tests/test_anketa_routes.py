@@ -58,10 +58,14 @@ class EntryPoints(AsyncHTTPTestCase):
                 self.assertEqual(self.page(urlsplit(editor).path).lang, locale)
 
     def test_one_description_and_one_image_per_network(self):
+        expected = {
+            'ro': DESCRIPTIONS['ro'].replace('personală, fără înregistrare.', 'personală. Pentru descărcare, confirmă adresa de e-mail.'),
+            'ru': DESCRIPTIONS['ru'].replace('бесплатно, без регистрации.', 'бесплатно. Для скачивания подтвердите почту.'),
+        }
         for path, locale in (('/', 'ro'), ('/ru/', 'ru')):
             tags = self.page(path).tags
             for name in ('description', 'og:description', 'twitter:description'):
-                self.assertEqual(tags[name], [DESCRIPTIONS[locale]])
+                self.assertEqual(tags[name], [expected[locale]])
             for name in ('og:image', 'twitter:image'):
                 self.assertEqual(tags[name], [ORIGIN + SHARE_IMAGE])
             self.assertEqual(tags['og:url'], [ORIGIN + path])

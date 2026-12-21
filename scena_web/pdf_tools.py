@@ -77,6 +77,10 @@ class PdfAsset(RequestHandler):
         if filename in ('mmc-v1.js','v1.js'):
             self.set_header('Content-Type','application/javascript; charset=utf-8')
             self.finish(module(filename == 'mmc-v1.js'))
+        elif filename == 'registry-v1.js':
+            from .registry_anketa import numbered_module
+            self.set_header('Content-Type', 'application/javascript; charset=utf-8')
+            self.finish(numbered_module())
         elif filename == 'mmc-v1.pdf':
             self.set_header('Content-Type','application/pdf')
             self.set_header('Content-Disposition','attachment; filename="MMC-Programare.pdf"')
@@ -90,4 +94,4 @@ class PdfAsset(RequestHandler):
 
 
 def pdf_routes():
-    return [(r'/card-pdf/(v1\.js|mmc-v1\.js|mmc-v1\.pdf)', PdfAsset)]
+    return [(r'/card-pdf/(v1\.js|registry-v1\.js|mmc-v1\.js|mmc-v1\.pdf)', PdfAsset)]

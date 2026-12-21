@@ -127,6 +127,15 @@ def document(locale, *, home=False):
     return markup.encode('utf-8')
 
 
+def registry_page(handler, page, *, viewer=False):
+    if handler.request.host_name.lower() != 'scena.life':
+        return page
+    from .registry_anketa import apply
+    handler.set_header('Cache-Control', 'private, no-store')
+    handler.set_header('Vercel-CDN-Cache-Control', 'no-store')
+    return apply(page, viewer)
+
+
 class PlatformDocument(RequestHandler):
     def get(self):
         path = self.request.path
@@ -165,7 +174,7 @@ class PlatformDocument(RequestHandler):
             private = private.replace('</head>', '<meta name="scena-device-shell" content="1"></head>', 1)
             self.set_header('Content-Type', 'text/html; charset=utf-8')
             self.set_header('X-Robots-Tag', 'noindex, nofollow')
-            self.finish(private.encode('utf-8'))
+            self.finish(registry_page(self, private.encode('utf-8'), viewer=True))
             return
         if path in ('/ro', '/ro/') or path == '/ru':
             target = '/ru/' if path == '/ru' else '/'
@@ -181,7 +190,7 @@ class PlatformDocument(RequestHandler):
             from .funnel import pilot
             self.set_header('Content-Type','text/html; charset=utf-8')
             self.set_header('X-Robots-Tag', NOINDEX)
-            self.finish(pilot(self,english_document()))
+            self.finish(pilot(self,registry_page(self,english_document())))
             return
         if path == '/' and query.get('lang') in ('ro', 'ru'):
             target = '/ru/' if query['lang'] == 'ru' else '/'
@@ -210,7 +219,7 @@ class PlatformDocument(RequestHandler):
         self.set_header('Content-Type', 'text/html; charset=utf-8')
         self.set_header('X-Robots-Tag', INDEX)
         from .funnel import pilot
-        self.finish(pilot(self, document(PAGES[path], home=True)))
+        self.finish(pilot(self, registry_page(self, document(PAGES[path], home=True))))
 
     def head(self):
         self.get()
