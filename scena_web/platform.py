@@ -21,7 +21,7 @@ SA_ROOT = '/serghei-afanasenco/'
 SA_PAGES = (SA_ROOT.rstrip('/'), SA_ROOT)
 SA_IMAGES = {SA_ROOT + name: name for name in (
     'r5-0.png', 'r5-1.jpeg', 'r5-2.jpeg', 'r5-3.jpeg', 'r5-4.png', 'r5-5.png',
-    'r5-6.png', 'r5-7.png', 'r5-8.png', 'r5-9.png', 'r5-10.jpeg',
+    'r5-6.png', 'r5-7.png', 'r5-8.png', 'r5-9.png', 'r5-10.jpeg', 'cover-r8.jpeg',
 )}
 MMC_PATHS = ('/mmc', '/mmc/')
 INDEX = 'index, follow, max-image-preview:large'
