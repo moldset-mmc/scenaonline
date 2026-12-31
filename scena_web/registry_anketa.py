@@ -89,7 +89,7 @@ def apply(page, viewer=False):
            'async function Fe(U,home=false){if(!(k||draftSlot.issuing||!je.current)){v(!0),b("");try{Re();')
     s=once(s,'ee=U==="pdf"?await scenaCardPdf(r,l):await sceneLightHtml(je.current,r,l);Kx(ee,Q)',
            'issued=await registeredExport(je.current,r,l,U,draftSlot),ee=issued.blob;'
-           'const deviceDraft={...r,registryStamp:issued.stamp};'
+           'const deviceDraft={...r,makerVersion:1,registryStamp:issued.stamp};'
            'if(home){if(!scenaRememberDevice(deviceDraft))throw Error("device");'
            'location.assign(scenaDevicePath(l));return}Kx(ee,Q)')
     s=once(s,'scenaRememberDevice(r),b({key:','scenaRememberDevice(deviceDraft),b({key:')

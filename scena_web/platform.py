@@ -92,6 +92,9 @@ def document(locale, *, home=False):
     from .device_locale import render_device_locale
     markup = apply_card_motion(markup, replace_once)
     markup = render_device_locale(markup, replace_once)
+    from .maker import integrate as add_maker_links
+    if not home:
+        markup = add_maker_links(markup, viewer=True)
     if home:
         from .home_polish import render_home
         from .anketa import render_editor
@@ -117,7 +120,7 @@ def document(locale, *, home=False):
         editor = render_contacts(editor, replace_once)
         from .pdf_tools import integrate
         editor = integrate(editor, replace_once)
-        return compact_editor(editor, replace_once).encode("utf-8")
+        return compact_editor(add_maker_links(editor), replace_once).encode("utf-8")
 
     # Keep the device viewer separate from public homepage content.
     heading = 'Всегда на сцене' if locale == 'ru' else 'Mereu pe scenă'
