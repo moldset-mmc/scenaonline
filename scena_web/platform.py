@@ -17,6 +17,12 @@ ORIGIN = 'https://scena.life'
 STUDIO_IMAGE = '/mb-studio-f40156e564208ea25ca9.webp'
 SHARE_IMAGE = '/newcard/assets/scena-share.f3ec53ef651547c2.jpg'
 ROOT = Path(__file__).resolve().parents[1] / 'public' / 'platform' / 'index.html'
+SA_ROOT = '/serghei-afanasenco/'
+SA_PAGES = (SA_ROOT.rstrip('/'), SA_ROOT)
+SA_IMAGES = {SA_ROOT + name: name for name in (
+    'r5-0.png', 'r5-1.jpeg', 'r5-2.jpeg', 'r5-3.jpeg', 'r5-4.png', 'r5-5.png',
+    'r5-6.png', 'r5-7.png', 'r5-8.png', 'r5-9.png', 'r5-10.jpeg',
+)}
 MMC_PATHS = ('/mmc', '/mmc/')
 INDEX = 'index, follow, max-image-preview:large'
 NOINDEX = 'noindex, follow'
@@ -35,6 +41,8 @@ class PlatformReadMatcher(Matcher):
         query = dict(parse_qsl(request.query, keep_blank_values=True))
         if request.path == '/' and (query.get('page', 'scene') != 'scene' or query.get('admin') == '1'):
             return None
+        if request.path in SA_PAGES or request.path in SA_IMAGES:
+            return {} if request.host_name.lower() == 'scena.life' else None
         if request.path in MMC_PATHS or request.path in ('/my-card/', '/my-card/sw.js', STUDIO_IMAGE):
             return {}
         if request.path in ('/', '/robots.txt', '/sitemap.xml', '/llms.txt') or re.fullmatch(r'/(ro|ru|en)(/newcard)?/?', request.path):
@@ -144,6 +152,19 @@ class PlatformDocument(RequestHandler):
         self.set_header('Cache-Control', 'public, max-age=0, must-revalidate')
         self.set_header('X-Robots-Tag', NOINDEX)
         query = dict(parse_qsl(self.request.query, keep_blank_values=True))
+        if path in SA_PAGES or path in SA_IMAGES:
+            folder = ROOT.parents[1] / 'tenants' / 'serghei-afanasenco'
+            self.set_header('Cache-Control', 'public, max-age=0, must-revalidate')
+            self.set_header('Referrer-Policy', 'no-referrer')
+            if path in SA_IMAGES:
+                name = SA_IMAGES[path]
+                self.set_header('Content-Type', 'image/png' if name.endswith('.png') else 'image/jpeg')
+                self.finish((folder / name).read_bytes())
+                return
+            self.set_header('Content-Type', 'text/html; charset=utf-8')
+            self.set_header('Content-Security-Policy', "frame-ancestors 'none'")
+            self.finish((folder / 'index.html').read_bytes())
+            return
         if path in MMC_PATHS:
             self.set_header('Content-Type', 'text/html; charset=utf-8')
             self.set_header('Cache-Control', 'no-store')
